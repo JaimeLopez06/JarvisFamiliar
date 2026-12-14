@@ -82,6 +82,7 @@
     realtimeChannel = window.FamilyData.subscribe(function () {
       refreshData(false).catch(function () {});
     });
+    window.IpadView.startIdleScreensaver();
     if (refreshTimer) { clearInterval(refreshTimer); }
     refreshTimer = setInterval(function () {
       refreshData(false).catch(function () {});
@@ -223,6 +224,7 @@
       }
       window.AppState.authMemberId = null;
       window.AppState.data = null;
+      window.IpadView.stopIdleScreensaver();
       document.getElementById("data-error").hidden = true;
       setSignedIn(false);
       setStatus("Sesión cerrada", "status-waiting");
@@ -257,6 +259,7 @@
         setSessionProfile(session);
         if (!session) {
           setSignedIn(false);
+          window.IpadView.stopIdleScreensaver();
           window.FamilyData.removeSubscription(realtimeChannel);
           if (refreshTimer) { clearInterval(refreshTimer); }
           setStatus("Sesión cerrada", "status-waiting");

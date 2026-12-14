@@ -5,6 +5,9 @@
   var menuDayOffset = 0;
   var photoIndex = 0;
   var photoTimer = null;
+  var idleTimer = null;
+  var screensaverActive = false;
+  var activityListenersStarted = false;
   var weatherFetchedAt = 0;
   var weatherCodes = {
     0: ["Despejado", "☀"], 1: ["Mayormente despejado", "☀"], 2: ["Parcialmente nublado", "⛅"],
@@ -164,6 +167,7 @@
       placeholder.appendChild(heart);
       placeholder.appendChild(text);
       stage.appendChild(placeholder);
+      renderScreensaverPhoto(photos);
       return;
     }
     photoIndex = photoIndex % photos.length;
@@ -177,12 +181,37 @@
     };
     stage.textContent = "";
     stage.appendChild(image);
+    renderScreensaverPhoto(photos);
+  }
+
+  function renderScreensaverPhoto(photos) {
+    var image = document.getElementById("screensaver-photo");
+    if (!photos || !photos.length) {
+      image.removeAttribute("src");
+      image.hidden = true;
+      return;
+    }
+    image.hidden = false;
+    image.src = photos[photoIndex % photos.length].url;
   }
 
   function refreshClock() {
     var now = new Date();
-    document.getElementById("clock").textContent = now.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-    document.getElementById("today-date").textContent = now.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    var time = now.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    var date = now.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    document.getElementById("clock").textContent = time;
+    document.getElementById("today-date").textContent = date;
+    document.getElementById("screensaver-clock").textContent = time;
+    document.getElementById("screensaver-date").textContent = date;
+  }
+
+  function refreshScreensaverWeather() {
+    document.getElementById("screensaver-weather-icon").textContent =
+      document.getElementById("weather-icon").textContent;
+    document.getElementById("screensaver-weather-temperature").textContent =
+      document.getElementById("weather-temperature").textContent;
+    document.getElementById("screensaver-weather-description").textContent =
+      document.getElementById("weather-description").textContent;
   }
 
   function loadWeather(force) {
@@ -192,6 +221,7 @@
     document.getElementById("weather-place").textContent = config.place || "En casa";
     if (!window.fetch) {
       document.getElementById("weather-description").textContent = "El tiempo no está disponible en este navegador";
+      refreshScreensaverWeather();
       return;
     }
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(config.latitude) +
@@ -205,10 +235,79 @@
       document.getElementById("weather-temperature").textContent = Math.round(current.temperature_2m) + "°";
       document.getElementById("weather-icon").textContent = summary[1];
       document.getElementById("weather-description").textContent = summary[0];
+      refreshScreensaverWeather();
     }).catch(function (error) {
       document.getElementById("weather-description").textContent = "Tiempo no disponible";
+      refreshScreensaverWeather();
       console.warn("No se pudo actualizar el tiempo.", error);
     });
+  }
+
+  function isIpadDashboard() {
+    var isIpad = /iPad/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    return isIpad && window.innerWidth >= 768 && window.innerHeight > 500 &&
+      !document.body.classList.contains("force-mobile");
+  }
+
+  function setScreensaverActive(active) {
+    screensaverActive = active;
+    document.body.classList.toggle("screensaver-active", active);
+    document.getElementById("ipad-screensaver").hidden = !active;
+    if (active) {
+      refreshClock();
+      refreshScreensaverWeather();
+      var photos = window.AppState && window.AppState.data ? window.AppState.data.photos : [];
+      renderScreensaverPhoto(photos);
+    }
+  }
+
+  function scheduleScreensaver() {
+    if (idleTimer) { clearTimeout(idleTimer); }
+    idleTimer = null;
+    if (!window.AppState || !window.AppState.data || !isIpadDashboard()) {
+      setScreensaverActive(false);
+      return;
+    }
+    idleTimer = setTimeout(function () {
+      setScreensaverActive(true);
+    }, 2 * 60 * 1000);
+  }
+
+  function handleActivity() {
+    if (screensaverActive) {
+      setScreensaverActive(false);
+    }
+    scheduleScreensaver();
+  }
+
+  function handleViewportChange() {
+    if (!isIpadDashboard()) {
+      setScreensaverActive(false);
+    }
+    scheduleScreensaver();
+  }
+
+  function startIdleScreensaver() {
+    if (!activityListenersStarted) {
+      activityListenersStarted = true;
+      document.addEventListener("touchstart", handleActivity, false);
+      document.addEventListener("mousedown", handleActivity, false);
+      document.addEventListener("mousemove", handleActivity, false);
+      document.addEventListener("keydown", handleActivity, false);
+      document.addEventListener("click", handleActivity, false);
+      document.addEventListener("scroll", handleActivity, true);
+      document.addEventListener("input", handleActivity, false);
+      window.addEventListener("resize", handleViewportChange, false);
+      window.addEventListener("orientationchange", handleViewportChange, false);
+    }
+    scheduleScreensaver();
+  }
+
+  function stopIdleScreensaver() {
+    if (idleTimer) { clearTimeout(idleTimer); }
+    idleTimer = null;
+    setScreensaverActive(false);
   }
 
   function startPhotoRotation() {
@@ -243,6 +342,8 @@
     render: renderDashboard,
     refreshClock: refreshClock,
     loadWeather: loadWeather,
-    startPhotoRotation: startPhotoRotation
+    startPhotoRotation: startPhotoRotation,
+    startIdleScreensaver: startIdleScreensaver,
+    stopIdleScreensaver: stopIdleScreensaver
   };
 }());

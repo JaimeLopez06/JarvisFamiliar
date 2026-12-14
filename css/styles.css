@@ -118,6 +118,16 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .photo-placeholder { padding: 15px; color: #857c72; text-align: center; }
 .photo-placeholder span { font-size: 34px; }
 .photo-placeholder p { margin: 6px 0 0; font-size: 11px; }
+.ipad-screensaver { position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: var(--charcoal); }
+body.screensaver-active { overflow: hidden; }
+.screensaver-photo { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
+.screensaver-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(0deg, rgba(20, 19, 17, 0.76), rgba(20, 19, 17, 0.04) 70%); }
+.screensaver-info { position: absolute; right: 6vw; bottom: 6vh; left: 6vw; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+.screensaver-clock { font-size: 15vw; font-weight: 300; line-height: 0.95; letter-spacing: -0.06em; }
+.screensaver-date { margin-top: 12px; font-size: 3vw; }
+.screensaver-weather { display: flex; align-items: center; gap: 12px; margin-top: 10px; font-size: 2vw; }
+.screensaver-weather-icon { font-size: 2.6vw; }
+.screensaver-weather-description { margin-left: 4px; }
 .empty-message { padding: 14px 0; color: var(--muted); font-size: 13px; }
 
 .mobile-app { display: none; }

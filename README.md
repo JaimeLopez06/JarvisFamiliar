@@ -1,6 +1,6 @@
 # Panel Familiar
 
-Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, sincronización Realtime y actualización de respaldo cada 30 segundos.
+Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en iPad, sincronización Realtime y actualización de respaldo cada 30 segundos.
 
 ## Requisitos
 
@@ -20,9 +20,9 @@ Al iniciar sesión por primera vez en cada dispositivo se conserva la sesión de
 
 La app avisa a las otras cuentas familiares cuando se añade, edita o elimina un evento, cuando se guarda o elimina un menú, y al crear una tarea. No envía avisos al editar, completar o borrar tareas ni al subir o borrar fotos. Los destinatarios son las cuentas de Supabase Auth que tengan un correo y `family_member_id` asociado a uno de los perfiles; quien hizo el cambio queda excluido.
 
-1. Crea una cuenta en [EmailJS](https://www.emailjs.com/) y en **Email Services** conecta tu Gmail. Prueba el servicio desde EmailJS. El plan gratuito incluye 200 solicitudes mensuales; Gmail también puede aplicar sus propios límites.
-2. En **Email Templates**, crea una plantilla y configura estos campos: **To Email** `{{to_email}}`, **BCC** `{{bcc_email}}`, **Subject** `{{subject}}` y el contenido del mensaje `{{message}}`.
-3. Copia el **Service ID**, el **Template ID** y la **Public Key** desde el panel de EmailJS. En Supabase, abre **Edge Functions > Secrets** y añade `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID` y `EMAILJS_PUBLIC_KEY` con sus valores.
+1. Crea una cuenta en [EmailJS](https://www.emailjs.com/) y en **Email Services** conecta tu Gmail. Prueba el servicio desde EmailJS. En **Account > Security**, activa el acceso a la API desde entornos de servidor para permitir que la Edge Function de Supabase la invoque. El plan gratuito incluye 200 solicitudes mensuales; Gmail también puede aplicar sus propios límites.
+2. En **Email Templates**, crea una plantilla y configura estos campos: **To Email** `{{to_email}}`, **Subject** `{{subject}}` y el contenido del mensaje `{{message}}`. Deja **CC** y **BCC** vacíos: la función envía un correo individual a cada destinatario.
+3. Copia el **Service ID**, el **Template ID**, la **Public Key** y la **Private Key** desde EmailJS. En Supabase, abre **Edge Functions > Secrets** y añade `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAILJS_PUBLIC_KEY` y `EMAILJS_PRIVATE_KEY` con sus valores. La Private Key debe permanecer solo como secreto de Supabase; no la pongas en archivos de la web ni la compartas por chat.
 4. Instala e inicia sesión en [Supabase CLI](https://supabase.com/docs/guides/cli), y despliega desde la carpeta del proyecto con `supabase functions deploy family-change-notification --project-ref mzvukyvesrxjgsspctih`.
 
 La función usa el JWT de la sesión para identificar quién hizo el cambio; las credenciales de EmailJS se guardan en los secretos de Supabase, no en `js/config.js`. Si el cambio se guarda pero falla el envío, la app lo indicará sin perder el cambio.

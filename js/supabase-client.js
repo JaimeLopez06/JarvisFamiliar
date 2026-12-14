@@ -132,7 +132,15 @@
     return requireClient().functions.invoke("family-change-notification", {
       body: notification
     }).then(function (result) {
-      if (result.error) { throw result.error; }
+      if (result.error) {
+        var error = result.error;
+        if (error.context && typeof error.context.json === "function") {
+          return error.context.json().then(function (body) {
+            throw new Error(body && body.error ? body.error : error.message);
+          });
+        }
+        throw error;
+      }
       return result.data;
     });
   }

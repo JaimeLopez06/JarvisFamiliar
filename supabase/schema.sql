@@ -78,6 +78,7 @@ grant select, insert, update, delete on table
   public.family_tasks,
   public.daily_menus
 to authenticated;
+grant select on table public.family_members to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('family-photos', 'family-photos', false, 8388608, array['image/jpeg','image/png','image/webp','image/gif','image/heic'])

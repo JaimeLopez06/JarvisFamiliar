@@ -153,8 +153,9 @@ Deno.serve(async (request: Request) => {
   const emailJsServiceId = Deno.env.get("EMAILJS_SERVICE_ID");
   const emailJsTemplateId = Deno.env.get("EMAILJS_TEMPLATE_ID");
   const emailJsPublicKey = Deno.env.get("EMAILJS_PUBLIC_KEY");
+  const emailJsPrivateKey = Deno.env.get("EMAILJS_PRIVATE_KEY");
   if (!supabaseUrl || !anonKey || !serviceRoleKey ||
-      !emailJsServiceId || !emailJsTemplateId || !emailJsPublicKey) {
+      !emailJsServiceId || !emailJsTemplateId || !emailJsPublicKey || !emailJsPrivateKey) {
     console.error("Faltan secretos requeridos para enviar avisos familiares.");
     return Response.json(
       { error: "El envío de correo no está configurado en Supabase." },
@@ -212,28 +213,34 @@ Deno.serve(async (request: Request) => {
     }
 
     const message = notificationText(notification, actor.name, members);
-    const emailResponse = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        service_id: emailJsServiceId,
-        template_id: emailJsTemplateId,
-        user_id: emailJsPublicKey,
-        template_params: {
-          to_email: recipientEmails[0],
-          bcc_email: recipientEmails.slice(1).join(", "),
-          subject: message.subject,
-          message: message.text,
-        },
-      }),
-    });
-    if (!emailResponse.ok) {
-      const providerError = await emailResponse.text();
-      console.error("EmailJS rechazó el aviso familiar.", emailResponse.status, providerError);
-      return Response.json(
-        { error: "El proveedor de correo no pudo enviar el aviso." },
-        { status: 502, headers: corsHeaders },
-      );
+    for (let index = 0; index < recipientEmails.length; index += 1) {
+      if (index > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+      }
+
+      const emailResponse = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_id: emailJsServiceId,
+          template_id: emailJsTemplateId,
+          user_id: emailJsPublicKey,
+          accessToken: emailJsPrivateKey,
+          template_params: {
+            to_email: recipientEmails[index],
+            subject: message.subject,
+            message: message.text,
+          },
+        }),
+      });
+      if (!emailResponse.ok) {
+        const providerError = await emailResponse.text();
+        console.error("EmailJS rechazó el aviso familiar.", emailResponse.status, providerError);
+        return Response.json(
+          { error: "El proveedor de correo no pudo enviar el aviso." },
+          { status: 502, headers: corsHeaders },
+        );
+      }
     }
 
     return Response.json({ sentTo: recipientEmails.length }, { headers: corsHeaders });

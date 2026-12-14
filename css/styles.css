@@ -61,7 +61,7 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .calendar-weekdays > *, .calendar-day { width: 14.285%; }
 .calendar-weekdays, .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
 .calendar-weekdays { margin-bottom: 7px; color: #89827a; font-weight: 700; font-size: 10px; }
-.calendar-day { position: relative; height: clamp(36px, 6.5vh, 58px); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; color: #45413d; font-size: 12px; }
+.calendar-day { position: relative; height: 44px; height: clamp(36px, 6.5vh, 58px); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; color: #45413d; font-size: 12px; }
 .calendar-day.is-empty { pointer-events: none; }
 .calendar-day.is-today .day-number { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; color: #fff; background: var(--wood); font-weight: 700; }
 .day-dots { height: 4px; display: flex; gap: 3px; }
@@ -97,7 +97,7 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .menu-summary-actions { display: flex; gap: 7px; margin-top: 15px; }
 .weather-panel { display: flex; align-items: center; flex-direction: column; justify-content: center; text-align: center; background: #efe9e1; }
 .weather-panel .eyebrow { text-transform: none; letter-spacing: 0.3px; }
-.clock { margin-top: 7px; font-size: clamp(38px, 5vw, 64px); font-weight: 300; line-height: 1.1; letter-spacing: -3px; }
+.clock { margin-top: 7px; font-size: 52px; font-size: clamp(38px, 5vw, 64px); font-weight: 300; line-height: 1.1; letter-spacing: -3px; }
 .today-date { margin-top: 5px; color: #6d675f; text-transform: capitalize; font-size: 12px; }
 .weather-summary { display: flex; align-items: center; gap: 8px; margin-top: 13px; }
 .weather-summary span { font-size: 23px; }

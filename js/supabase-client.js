@@ -2,6 +2,9 @@
   "use strict";
 
   var client = null;
+  var legacyMode = false;
+  var legacyAuthCallback = null;
+  var legacySessionKey = "panel-familiar-supabase-session";
 
   function configured() {
     var config = window.APP_CONFIG || {};
@@ -24,12 +27,206 @@
     return result.data;
   }
 
+  function legacyUrl(path) {
+    return window.APP_CONFIG.supabaseUrl.replace(/\/+$/, "") + path;
+  }
+
+  function legacyStoredSession() {
+    var value = window.localStorage.getItem(legacySessionKey);
+    if (!value) { return null; }
+    try {
+      return JSON.parse(value);
+    } catch (error) {
+      window.localStorage.removeItem(legacySessionKey);
+      return null;
+    }
+  }
+
+  function legacySaveSession(session) {
+    if (session && !session.expires_at && session.expires_in) {
+      session.expires_at = Math.floor(Date.now() / 1000) + Number(session.expires_in);
+    }
+    window.localStorage.setItem(legacySessionKey, JSON.stringify(session));
+    return session;
+  }
+
+  function legacyClearSession() {
+    window.localStorage.removeItem(legacySessionKey);
+  }
+
+  function legacyRequest(path, method, body, session, headers, rawBody) {
+    return new Promise(function (resolve, reject) {
+      var request = new XMLHttpRequest();
+      request.open(method, legacyUrl(path), true);
+      request.timeout = 30000;
+      request.setRequestHeader("apikey", window.APP_CONFIG.supabaseAnonKey);
+      request.setRequestHeader("Authorization", "Bearer " +
+        (session && session.access_token ? session.access_token : window.APP_CONFIG.supabaseAnonKey));
+      request.setRequestHeader("Accept", "application/json");
+      if (body !== null && body !== undefined && !rawBody) {
+        request.setRequestHeader("Content-Type", "application/json");
+      }
+      Object.keys(headers || {}).forEach(function (name) {
+        request.setRequestHeader(name, headers[name]);
+      });
+      request.onreadystatechange = function () {
+        if (request.readyState !== 4) { return; }
+        var responseBody = null;
+        if (request.responseText) {
+          try {
+            responseBody = JSON.parse(request.responseText);
+          } catch (parseError) {
+            responseBody = request.responseText;
+          }
+        }
+        if (request.status >= 200 && request.status < 300) {
+          resolve(responseBody);
+          return;
+        }
+        var message = responseBody && (responseBody.message || responseBody.msg ||
+          responseBody.error_description || responseBody.error);
+        reject(new Error(message || "Error de Supabase (" + request.status + ")."));
+      };
+      request.onerror = function () { reject(new Error("No se pudo conectar con Supabase.")); };
+      request.ontimeout = function () { reject(new Error("La conexión con Supabase ha superado el tiempo de espera.")); };
+      if (body === null || body === undefined) {
+        request.send();
+      } else if (rawBody) {
+        request.send(body);
+      } else {
+        request.send(JSON.stringify(body));
+      }
+    });
+  }
+
+  function legacyRefreshSession(session) {
+    return legacyRequest("/auth/v1/token?grant_type=refresh_token", "POST", {
+      refresh_token: session.refresh_token
+    }, null).then(function (refreshed) {
+      return legacySaveSession(refreshed);
+    }).catch(function (error) {
+      legacyClearSession();
+      throw error;
+    });
+  }
+
+  function legacyValidSession() {
+    var session = legacyStoredSession();
+    if (!session) { return Promise.resolve(null); }
+    if (session.expires_at && session.expires_at > Math.floor(Date.now() / 1000) + 60) {
+      return Promise.resolve(session);
+    }
+    if (!session.refresh_token) {
+      legacyClearSession();
+      return Promise.resolve(null);
+    }
+    return legacyRefreshSession(session);
+  }
+
+  function legacyRequireSession() {
+    return legacyValidSession().then(function (session) {
+      if (!session || !session.access_token) {
+        throw new Error("Inicia sesión para consultar los datos familiares.");
+      }
+      return session;
+    });
+  }
+
+  function legacyTablePath(table, query) {
+    return "/rest/v1/" + table + "?" + query;
+  }
+
+  function legacyReadPhotos(session) {
+    return legacyRequest("/storage/v1/object/list/" + encodeURIComponent(window.APP_CONFIG.photoBucket),
+      "POST", {
+        prefix: "",
+        limit: 100,
+        offset: 0,
+        sortBy: { column: "created_at", order: "desc" }
+      }, session).then(function (files) {
+      var photos = (files || []).filter(function (file) {
+        return file.name && file.name.charAt(0) !== ".";
+      });
+      return Promise.all(photos.map(function (file) {
+        var path = file.name.split("/").map(encodeURIComponent).join("/");
+        return legacyRequest("/storage/v1/object/sign/" +
+          encodeURIComponent(window.APP_CONFIG.photoBucket) + "/" + path,
+        "POST", { expiresIn: 3600 }, session).then(function (result) {
+          var signedUrl = result.signedURL || result.signedUrl;
+          if (!signedUrl) { throw new Error("Supabase no devolvió el enlace de la foto."); }
+          if (signedUrl.indexOf("http") !== 0) {
+            signedUrl = legacyUrl("/storage/v1" +
+              (signedUrl.charAt(0) === "/" ? "" : "/") + signedUrl);
+          }
+          return { name: file.name, url: signedUrl, created_at: file.created_at };
+        });
+      }));
+    });
+  }
+
+  function legacyReadAll() {
+    return legacyRequireSession().then(function (session) {
+      return Promise.all([
+        legacyRequest(legacyTablePath("family_members", "select=*&order=created_at.asc"), "GET", null, session),
+        legacyRequest(legacyTablePath("calendar_events", "select=*&order=event_date.asc"), "GET", null, session),
+        legacyRequest(legacyTablePath("family_tasks", "select=*&order=due_date.asc"), "GET", null, session),
+        legacyRequest(legacyTablePath("daily_menus", "select=*&order=menu_date.asc"), "GET", null, session),
+        legacyReadPhotos(session)
+      ]).then(function (results) {
+        return {
+          members: results[0],
+          events: results[1],
+          tasks: results[2],
+          menus: results[3],
+          photos: results[4]
+        };
+      });
+    });
+  }
+
+  function legacySave(table, payload, id, conflictColumn) {
+    return legacyRequireSession().then(function (session) {
+      var path = "/rest/v1/" + table;
+      var method = id ? "PATCH" : "POST";
+      if (id) {
+        path += "?id=eq." + encodeURIComponent(id);
+      } else if (conflictColumn) {
+        path += "?on_conflict=" + encodeURIComponent(conflictColumn);
+      }
+      var prefer = "return=representation";
+      if (conflictColumn) { prefer = "resolution=merge-duplicates," + prefer; }
+      return legacyRequest(path, method, payload, session, { Prefer: prefer }).then(function (rows) {
+        if (!rows || !rows.length) { throw new Error("Supabase no devolvió el registro guardado."); }
+        return rows[0];
+      });
+    });
+  }
+
+  function legacyUpdate(table, id, updates) {
+    return legacyRequireSession().then(function (session) {
+      return legacyRequest("/rest/v1/" + table + "?id=eq." + encodeURIComponent(id),
+        "PATCH", updates, session, { Prefer: "return=representation" }).then(function (rows) {
+        if (!rows || !rows.length) { throw new Error("No se encontró el registro que querías actualizar."); }
+        return rows[0];
+      });
+    });
+  }
+
+  function legacyDelete(table, id) {
+    return legacyRequireSession().then(function (session) {
+      return legacyRequest("/rest/v1/" + table + "?id=eq." + encodeURIComponent(id),
+        "DELETE", null, session);
+    });
+  }
+
   function createClient() {
     if (!configured()) {
       return Promise.resolve(null);
     }
     if (!window.supabase || !window.supabase.createClient) {
-      return Promise.reject(new Error("No se pudo cargar el SDK de Supabase. Comprueba tu conexión a Internet."));
+      legacyMode = true;
+      client = { legacy: true };
+      return Promise.resolve(client);
     }
     client = window.supabase.createClient(window.APP_CONFIG.supabaseUrl, window.APP_CONFIG.supabaseAnonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
@@ -38,6 +235,9 @@
   }
 
   function getSession() {
+    if (legacyMode) {
+      return legacyValidSession().then(function (session) { return { session: session }; });
+    }
     return requireClient().auth.getSession().then(function (result) {
       if (result.error) { throw result.error; }
       return result.data;
@@ -45,6 +245,16 @@
   }
 
   function signIn(email, password) {
+    if (legacyMode) {
+      return legacyRequest("/auth/v1/token?grant_type=password", "POST", {
+        email: email,
+        password: password
+      }, null).then(function (session) {
+        legacySaveSession(session);
+        if (legacyAuthCallback) { legacyAuthCallback("SIGNED_IN", session); }
+        return { session: session, user: session.user };
+      });
+    }
     return requireClient().auth.signInWithPassword({ email: email, password: password }).then(function (result) {
       if (result.error) { throw result.error; }
       return result.data;
@@ -52,16 +262,30 @@
   }
 
   function signOut() {
+    if (legacyMode) {
+      return legacyValidSession().then(function (session) {
+        if (!session) { legacyClearSession(); return; }
+        return legacyRequest("/auth/v1/logout", "POST", {}, session).then(function () {
+          legacyClearSession();
+          if (legacyAuthCallback) { legacyAuthCallback("SIGNED_OUT", null); }
+        });
+      });
+    }
     return requireClient().auth.signOut().then(function (result) {
       if (result.error) { throw result.error; }
     });
   }
 
   function onAuthChange(callback) {
+    if (legacyMode) {
+      legacyAuthCallback = callback;
+      return { data: { subscription: { unsubscribe: function () {} } } };
+    }
     return requireClient().auth.onAuthStateChange(function (_event, session) { callback(session); });
   }
 
   function readAll() {
+    if (legacyMode) { return legacyReadAll(); }
     var activeClient = requireClient();
     return Promise.all([
       activeClient.from("family_members").select("*").order("created_at", { ascending: true }),
@@ -81,6 +305,7 @@
   }
 
   function saveEvent(event, id) {
+    if (legacyMode) { return legacySave("calendar_events", event, id); }
     var activeClient = requireClient();
     var query = id ? activeClient.from("calendar_events").update(event).eq("id", id) :
       activeClient.from("calendar_events").insert(event);
@@ -88,6 +313,7 @@
   }
 
   function saveMember(member, id) {
+    if (legacyMode) { return legacySave("family_members", member, id); }
     var activeClient = requireClient();
     var query = id ? activeClient.from("family_members").update(member).eq("id", id) :
       activeClient.from("family_members").insert(member);
@@ -95,14 +321,17 @@
   }
 
   function deleteMember(id) {
+    if (legacyMode) { return legacyDelete("family_members", id); }
     return requireClient().from("family_members").delete().eq("id", id).then(function (result) { ensure(result); });
   }
 
   function deleteEvent(id) {
+    if (legacyMode) { return legacyDelete("calendar_events", id); }
     return requireClient().from("calendar_events").delete().eq("id", id).then(function (result) { ensure(result); });
   }
 
   function saveTask(task, id) {
+    if (legacyMode) { return legacySave("family_tasks", task, id); }
     var activeClient = requireClient();
     var query = id ? activeClient.from("family_tasks").update(task).eq("id", id) :
       activeClient.from("family_tasks").insert(task);
@@ -110,14 +339,17 @@
   }
 
   function updateTask(id, updates) {
+    if (legacyMode) { return legacyUpdate("family_tasks", id, updates); }
     return requireClient().from("family_tasks").update(updates).eq("id", id).select().single().then(ensure);
   }
 
   function deleteTask(id) {
+    if (legacyMode) { return legacyDelete("family_tasks", id); }
     return requireClient().from("family_tasks").delete().eq("id", id).then(function (result) { ensure(result); });
   }
 
   function saveMenu(menu, id) {
+    if (legacyMode) { return legacySave("daily_menus", menu, id, "menu_date"); }
     var activeClient = requireClient();
     var query = id ? activeClient.from("daily_menus").update(menu).eq("id", id) :
       activeClient.from("daily_menus").upsert(menu, { onConflict: "menu_date" });
@@ -125,10 +357,16 @@
   }
 
   function deleteMenu(id) {
+    if (legacyMode) { return legacyDelete("daily_menus", id); }
     return requireClient().from("daily_menus").delete().eq("id", id).then(function (result) { ensure(result); });
   }
 
   function notifyFamilyChange(notification) {
+    if (legacyMode) {
+      return legacyRequireSession().then(function (session) {
+        return legacyRequest("/functions/v1/family-change-notification", "POST", notification, session);
+      });
+    }
     return requireClient().functions.invoke("family-change-notification", {
       body: notification
     }).then(function (result) {
@@ -146,6 +384,9 @@
   }
 
   function listPhotos() {
+    if (legacyMode) {
+      return legacyRequireSession().then(function (session) { return legacyReadPhotos(session); });
+    }
     var activeClient = requireClient();
     return activeClient.storage.from(window.APP_CONFIG.photoBucket).list("", {
       limit: 100,
@@ -164,6 +405,19 @@
   }
 
   function uploadPhoto(file) {
+    if (legacyMode) {
+      var legacySafeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+      var legacyPath = Date.now() + "-" + legacySafeName;
+      var legacyObjectPath = legacyPath.split("/").map(encodeURIComponent).join("/");
+      return legacyRequireSession().then(function (session) {
+        return legacyRequest("/storage/v1/object/" + encodeURIComponent(window.APP_CONFIG.photoBucket) +
+          "/" + legacyObjectPath, "POST", file, session, {
+            "cache-control": "3600",
+            "content-type": file.type || "application/octet-stream",
+            "x-upsert": "false"
+          }, true);
+      });
+    }
     var safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
     var path = Date.now() + "-" + safeName;
     return requireClient().storage.from(window.APP_CONFIG.photoBucket).upload(path, file, {
@@ -177,12 +431,19 @@
   }
 
   function deletePhoto(name) {
+    if (legacyMode) {
+      return legacyRequireSession().then(function (session) {
+        return legacyRequest("/storage/v1/object/" + encodeURIComponent(window.APP_CONFIG.photoBucket),
+          "DELETE", { prefixes: [name] }, session);
+      });
+    }
     return requireClient().storage.from(window.APP_CONFIG.photoBucket).remove([name]).then(function (result) {
       if (result.error) { throw result.error; }
     });
   }
 
   function subscribe(callback) {
+    if (legacyMode) { return null; }
     return requireClient().channel("panel-familiar-changes")
       .on("postgres_changes", { event: "*", schema: "public", table: "calendar_events" }, callback)
       .on("postgres_changes", { event: "*", schema: "public", table: "family_tasks" }, callback)
@@ -192,7 +453,7 @@
   }
 
   function removeSubscription(channel) {
-    if (channel && client) { client.removeChannel(channel); }
+    if (channel && client && !legacyMode) { client.removeChannel(channel); }
   }
 
   window.FamilyData = {

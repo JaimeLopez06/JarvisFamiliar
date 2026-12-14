@@ -214,22 +214,43 @@
       document.getElementById("weather-description").textContent;
   }
 
+  function getWeatherData(url) {
+    if (window.fetch) {
+      return window.fetch(url).then(function (response) {
+        if (!response.ok) { throw new Error("No se pudo consultar el tiempo (" + response.status + ")."); }
+        return response.json();
+      });
+    }
+    return new Promise(function (resolve, reject) {
+      var request = new XMLHttpRequest();
+      request.open("GET", url, true);
+      request.timeout = 15000;
+      request.onreadystatechange = function () {
+        if (request.readyState !== 4) { return; }
+        if (request.status < 200 || request.status >= 300) {
+          reject(new Error("No se pudo consultar el tiempo (" + request.status + ")."));
+          return;
+        }
+        try {
+          resolve(JSON.parse(request.responseText));
+        } catch (error) {
+          reject(new Error("La respuesta del tiempo no es válida."));
+        }
+      };
+      request.onerror = function () { reject(new Error("No se pudo conectar con el servicio del tiempo.")); };
+      request.ontimeout = function () { reject(new Error("La consulta del tiempo ha superado el tiempo de espera.")); };
+      request.send();
+    });
+  }
+
   function loadWeather(force) {
     var config = window.APP_CONFIG.weather;
     if (!force && Date.now() - weatherFetchedAt < 900000) { return; }
     weatherFetchedAt = Date.now();
     document.getElementById("weather-place").textContent = config.place || "En casa";
-    if (!window.fetch) {
-      document.getElementById("weather-description").textContent = "El tiempo no está disponible en este navegador";
-      refreshScreensaverWeather();
-      return;
-    }
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(config.latitude) +
       "&longitude=" + encodeURIComponent(config.longitude) + "&current=temperature_2m,weather_code&timezone=auto";
-    fetch(url).then(function (response) {
-      if (!response.ok) { throw new Error("No se pudo consultar el tiempo (" + response.status + ")."); }
-      return response.json();
-    }).then(function (result) {
+    getWeatherData(url).then(function (result) {
       var current = result.current;
       var summary = weatherCodes[current.weather_code] || ["Estado del tiempo", "☁"];
       document.getElementById("weather-temperature").textContent = Math.round(current.temperature_2m) + "°";
@@ -252,7 +273,8 @@
 
   function setScreensaverActive(active) {
     screensaverActive = active;
-    document.body.classList.toggle("screensaver-active", active);
+    if (active) { document.body.classList.add("screensaver-active"); }
+    else { document.body.classList.remove("screensaver-active"); }
     document.getElementById("ipad-screensaver").hidden = !active;
     if (active) {
       refreshClock();

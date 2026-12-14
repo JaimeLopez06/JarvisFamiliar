@@ -1,6 +1,6 @@
 # Panel Familiar
 
-Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en iPad, sincronización Realtime y actualización de respaldo cada 30 segundos.
+Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en iPad, sincronización Realtime y actualización de respaldo cada 30 segundos. En navegadores antiguos donde no se carga el SDK v2, usa una conexión compatible mediante XMLHttpRequest y actualización periódica (sin Realtime).
 
 ## Requisitos
 

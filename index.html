@@ -69,7 +69,8 @@
             <div id="calendar-grid" class="calendar-grid"></div>
             <div id="calendar-legend" class="calendar-legend"></div>
             <div class="upcoming-block">
-              <h2>Próximamente</h2>
+              <h2 id="calendar-selected-heading">Eventos del día</h2>
+              <p id="calendar-selected-date" class="selected-date-label"></p>
               <div id="upcoming-events" class="upcoming-events"></div>
             </div>
           </section>
@@ -143,12 +144,24 @@
 
           <section class="mobile-tab" data-tab-panel="calendario" hidden>
             <div class="mobile-section-heading"><div><span class="eyebrow">Planes compartidos</span><h2>Calendario</h2></div></div>
+            <div class="calendar-day-picker">
+              <label for="calendar-selected-day">Ver eventos del día</label>
+              <input id="calendar-selected-day" type="date">
+            </div>
             <form id="event-form" class="form-card">
               <input id="event-id" type="hidden">
               <h3 id="event-form-title">Añadir evento</h3>
               <label for="event-name">¿Qué hay que hacer?</label><input id="event-name" maxlength="100" required placeholder="Ej. Partido de fútbol">
               <div class="form-row"><div><label for="event-date">Fecha</label><input id="event-date" type="date" required></div><div><label for="event-time">Hora</label><input id="event-time" type="time"></div></div>
-              <label for="event-member">¿Para quién?</label><select id="event-member"></select>
+              <label class="event-reminder-option">
+                <input id="event-notify-day-before" type="checkbox" checked>
+                <span>Avisar el día anterior en el resumen de las 20:30</span>
+              </label>
+              <fieldset class="member-assignment">
+                <legend>¿Para quién?</legend>
+                <div id="event-member-options" class="member-checkbox-list"></div>
+                <p class="form-hint">Puedes elegir varias personas. Si no marcas ninguna, el evento será para toda la familia.</p>
+              </fieldset>
               <div class="form-actions"><button class="primary-button" type="submit">Guardar evento</button><button id="event-cancel" class="text-button" type="button" hidden>Cancelar</button></div>
               <p id="event-message" class="form-message" aria-live="polite"></p>
             </form>
@@ -161,7 +174,12 @@
               <input id="task-id" type="hidden">
               <h3 id="task-form-title">Añadir tarea</h3>
               <label for="task-name">Tarea</label><input id="task-name" maxlength="120" required placeholder="Ej. Regar las plantas">
-              <div class="form-row"><div><label for="task-date">Para el día</label><input id="task-date" type="date" required></div><div><label for="task-member">Asignada a</label><select id="task-member"></select></div></div>
+              <label for="task-date">Para el día</label><input id="task-date" type="date" required>
+              <fieldset class="member-assignment">
+                <legend>Asignada a</legend>
+                <div id="task-member-options" class="member-checkbox-list"></div>
+                <p class="form-hint">Selecciona una o varias personas.</p>
+              </fieldset>
               <div class="form-actions"><button class="primary-button" type="submit">Guardar tarea</button><button id="task-cancel" class="text-button" type="button" hidden>Cancelar</button></div>
               <p id="task-message" class="form-message" aria-live="polite"></p>
             </form>
@@ -222,6 +240,14 @@
         </div>
       </section>
     </main>
+    <aside id="daily-reminder" class="daily-reminder" role="region" aria-label="Agenda de mañana" aria-live="polite" hidden>
+      <div class="daily-reminder-heading">
+        <div><span class="eyebrow">Agenda familiar</span><strong id="daily-reminder-title">Mañana</strong></div>
+        <button id="daily-reminder-close" class="daily-reminder-close" type="button" aria-label="Cerrar aviso">×</button>
+      </div>
+      <p id="daily-reminder-date" class="daily-reminder-date"></p>
+      <ul id="daily-reminder-events" class="daily-reminder-events"></ul>
+    </aside>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 </body>

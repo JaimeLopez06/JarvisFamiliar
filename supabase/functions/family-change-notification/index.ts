@@ -15,7 +15,7 @@ type NotificationInput = {
   title?: string;
   date?: string;
   time?: string;
-  assignedTo?: string;
+  assignedTo?: string[];
   lunch?: string;
   dinner?: string;
 };
@@ -32,6 +32,21 @@ function optionalText(value: unknown, field: string, maxLength: number): string 
     throw new Error(`El campo ${field} no es válido.`);
   }
   return value.trim();
+}
+
+function optionalTextList(value: unknown, field: string, maxLength: number): string[] | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  const values = Array.isArray(value) ? value : [value];
+  if (values.length > 10) {
+    throw new Error(`El campo ${field} tiene demasiados elementos.`);
+  }
+  const parsed = values.map((item) => optionalText(item, field, maxLength));
+  if (parsed.some((item) => !item)) {
+    throw new Error(`El campo ${field} no es válido.`);
+  }
+  return Array.from(new Set(parsed as string[]));
 }
 
 function parseNotification(value: unknown): NotificationInput {
@@ -68,7 +83,7 @@ function parseNotification(value: unknown): NotificationInput {
     title: optionalText(value.title, "title", 160),
     date,
     time,
-    assignedTo: optionalText(value.assignedTo, "assignedTo", 80),
+    assignedTo: optionalTextList(value.assignedTo, "assignedTo", 80),
     lunch: optionalText(value.lunch, "lunch", 160),
     dinner: optionalText(value.dinner, "dinner", 160),
   };
@@ -115,9 +130,11 @@ function notificationText(
     if (notification.lunch) { lines.push(`Comida: ${notification.lunch}`); }
     if (notification.dinner) { lines.push(`Cena: ${notification.dinner}`); }
   }
-  if (notification.assignedTo) {
-    const assignedMember = members.find((member) => member.id === notification.assignedTo);
-    if (assignedMember) { lines.push(`Asignado a: ${assignedMember.name}`); }
+  if (notification.assignedTo && notification.assignedTo.length) {
+    const assignedNames = members
+      .filter((member) => notification.assignedTo?.includes(member.id))
+      .map((member) => member.name);
+    if (assignedNames.length) { lines.push(`Asignado a: ${assignedNames.join(", ")}`); }
   }
   lines.push("", "Panel Familiar");
 

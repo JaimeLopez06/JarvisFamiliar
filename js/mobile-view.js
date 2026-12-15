@@ -3,6 +3,7 @@
 
   var currentTab = "hoy";
   var today = window.AppUtils.dateKey(new Date());
+  var selectedCalendarDate = today;
   var menuDayOffset = 0;
 
   function dateFromKey(key) {
@@ -55,6 +56,56 @@
     });
   }
 
+  function getAssignedMemberIds(record) {
+    if (record && Array.isArray(record.assigned_to_members)) {
+      return record.assigned_to_members;
+    }
+    return record && record.assigned_to ? [record.assigned_to] : [];
+  }
+
+  function getCheckedMemberIds(containerId) {
+    return Array.prototype.map.call(
+      document.querySelectorAll("#" + containerId + " .member-checkbox:checked"),
+      function (checkbox) { return checkbox.value; }
+    );
+  }
+
+  function setCheckedMemberIds(containerId, memberIds) {
+    var selectedIds = memberIds || [];
+    Array.prototype.forEach.call(
+      document.querySelectorAll("#" + containerId + " .member-checkbox"),
+      function (checkbox) {
+        checkbox.checked = selectedIds.indexOf(checkbox.value) !== -1;
+      }
+    );
+  }
+
+  function renderMemberCheckboxes(containerId, members, selectedIds) {
+    var container = document.getElementById(containerId);
+    container.textContent = "";
+    members.forEach(function (member, index) {
+      var label = document.createElement("label");
+      label.className = "member-checkbox-option";
+      label.htmlFor = containerId + "-" + index;
+      var checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.id = label.htmlFor;
+      checkbox.className = "member-checkbox";
+      checkbox.value = member.id;
+      checkbox.checked = selectedIds.indexOf(member.id) !== -1;
+      checkbox.setAttribute("aria-label", member.name);
+      var color = document.createElement("span");
+      color.className = "member-checkbox-color";
+      color.style.backgroundColor = member.color;
+      var name = document.createElement("span");
+      name.textContent = member.name;
+      label.appendChild(checkbox);
+      label.appendChild(color);
+      label.appendChild(name);
+      container.appendChild(label);
+    });
+  }
+
   function createMemberTag(id) {
     var member = memberById(id);
     var tag = document.createElement("span");
@@ -67,6 +118,16 @@
       tag.classList.add("family-tag");
     }
     return tag;
+  }
+
+  function appendMemberTags(container, memberIds) {
+    if (!memberIds.length) {
+      container.appendChild(createMemberTag(null));
+      return;
+    }
+    memberIds.forEach(function (memberId) {
+      container.appendChild(createMemberTag(memberId));
+    });
   }
 
   function createAction(label, className, callback) {
@@ -88,7 +149,7 @@
     var meta = document.createElement("div");
     meta.className = "card-meta";
     meta.appendChild(document.createTextNode(dateLabel(event.event_date) + (event.event_time ? " · " + event.event_time : "") + " · "));
-    meta.appendChild(createMemberTag(event.assigned_to));
+    appendMemberTags(meta, getAssignedMemberIds(event));
     content.appendChild(heading);
     content.appendChild(meta);
     card.appendChild(content);
@@ -118,7 +179,7 @@
     var meta = document.createElement("div");
     meta.className = "card-meta";
     meta.appendChild(document.createTextNode(dateLabel(task.due_date) + " · "));
-    meta.appendChild(createMemberTag(task.assigned_to));
+    appendMemberTags(meta, getAssignedMemberIds(task));
     content.appendChild(heading);
     content.appendChild(meta);
     card.appendChild(complete);
@@ -142,6 +203,19 @@
       return;
     }
     rows.forEach(function (row) { container.appendChild(cardFactory(row)); });
+  }
+
+  function renderSelectedDayEvents(data) {
+    var dateInput = document.getElementById("calendar-selected-day");
+    if (!dateInput.value) { dateInput.value = selectedCalendarDate; }
+    selectedCalendarDate = dateInput.value;
+    var events = data.events.filter(function (event) {
+      return event.event_date === selectedCalendarDate;
+    }).sort(function (a, b) {
+      return (a.event_time || "").localeCompare(b.event_time || "");
+    });
+    renderList(document.getElementById("mobile-events"), events,
+      function (event) { return makeEventCard(event, true); }, "No hay eventos para este día.");
   }
 
   function renderMenus(data) {
@@ -236,6 +310,8 @@
   function render(data) {
     var todayKey = window.AppUtils.dateKey(new Date());
     today = todayKey;
+    var previousEventMembers = getCheckedMemberIds("event-member-options");
+    var previousTaskMembers = getCheckedMemberIds("task-member-options");
     var menu = data.menus.filter(function (item) { return item.menu_date === todayKey; })[0];
     document.getElementById("mobile-today-date").textContent =
       new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
@@ -254,21 +330,22 @@
     }
     memberSelect.disabled = !!accountMemberId;
     memberSelect.title = accountMemberId ? "Perfil vinculado a esta cuenta" : "";
-    makeMemberSelect(document.getElementById("event-member"), true);
-    makeMemberSelect(document.getElementById("task-member"), false);
-    if (memberSelect.value) {
-      document.getElementById("task-member").value = memberSelect.value;
+    renderMemberCheckboxes("event-member-options", data.members, previousEventMembers);
+    var taskMembers = previousTaskMembers;
+    if (!taskMembers.length && !document.getElementById("task-id").value && memberSelect.value) {
+      taskMembers = [memberSelect.value];
     }
+    renderMemberCheckboxes("task-member-options", data.members, taskMembers);
 
-    var events = data.events.filter(function (event) { return event.event_date >= todayKey; })
+    var upcomingEvents = data.events.filter(function (event) { return event.event_date >= todayKey; })
       .sort(function (a, b) { return (a.event_date + (a.event_time || "")).localeCompare(b.event_date + (b.event_time || "")); });
     var tasks = data.tasks.slice().sort(function (a, b) {
       if (a.completed !== b.completed) { return a.completed ? 1 : -1; }
       return a.due_date.localeCompare(b.due_date);
     });
-    renderList(document.getElementById("mobile-events"), events, function (event) { return makeEventCard(event, true); }, "No hay eventos próximos.");
+    renderSelectedDayEvents(data);
     renderList(document.getElementById("mobile-tasks"), tasks, function (task) { return makeTaskCard(task, true); }, "Aún no hay tareas.");
-    renderList(document.getElementById("mobile-home-events"), events.slice(0, 3), function (event) { return makeEventCard(event, false); }, "No hay planes próximos.");
+    renderList(document.getElementById("mobile-home-events"), upcomingEvents.slice(0, 3), function (event) { return makeEventCard(event, false); }, "No hay planes próximos.");
     renderList(document.getElementById("mobile-home-tasks"), tasks.filter(function (task) { return !task.completed; }).slice(0, 4),
       function (task) { return makeTaskCard(task, false); }, "¡Todo hecho por ahora!");
     renderMenus(data);
@@ -302,7 +379,8 @@
     document.getElementById("event-name").value = event.title;
     document.getElementById("event-date").value = event.event_date;
     document.getElementById("event-time").value = event.event_time || "";
-    document.getElementById("event-member").value = event.assigned_to || "";
+    document.getElementById("event-notify-day-before").checked = event.notify_day_before !== false;
+    setCheckedMemberIds("event-member-options", getAssignedMemberIds(event));
     document.getElementById("event-form-title").textContent = "Editar evento";
     document.getElementById("event-cancel").hidden = false;
     switchTab("calendario");
@@ -313,7 +391,7 @@
     document.getElementById("task-id").value = task.id;
     document.getElementById("task-name").value = task.title;
     document.getElementById("task-date").value = task.due_date;
-    document.getElementById("task-member").value = task.assigned_to;
+    setCheckedMemberIds("task-member-options", getAssignedMemberIds(task));
     document.getElementById("task-form-title").textContent = "Editar tarea";
     document.getElementById("task-cancel").hidden = false;
     switchTab("tareas");
@@ -324,8 +402,10 @@
     document.getElementById("event-form").reset();
     document.getElementById("event-id").value = "";
     document.getElementById("event-date").value = window.AppUtils.dateKey(new Date());
+    document.getElementById("event-notify-day-before").checked = true;
     document.getElementById("event-form-title").textContent = "Añadir evento";
     document.getElementById("event-cancel").hidden = true;
+    setCheckedMemberIds("event-member-options", []);
   }
 
   function resetTaskForm() {
@@ -335,7 +415,7 @@
     document.getElementById("task-form-title").textContent = "Añadir tarea";
     document.getElementById("task-cancel").hidden = true;
     var active = document.getElementById("active-member").value;
-    if (active) { document.getElementById("task-member").value = active; }
+    setCheckedMemberIds("task-member-options", active ? [active] : []);
   }
 
   function showFormMessage(id, text, isError) {
@@ -352,8 +432,11 @@
       title: document.getElementById("event-name").value.trim(),
       event_date: document.getElementById("event-date").value,
       event_time: document.getElementById("event-time").value || null,
-      assigned_to: document.getElementById("event-member").value || null
+      notify_day_before: document.getElementById("event-notify-day-before").checked,
+      assigned_to_members: getCheckedMemberIds("event-member-options")
     };
+    selectedCalendarDate = payload.event_date;
+    document.getElementById("calendar-selected-day").value = selectedCalendarDate;
     window.AppActions.saveEvent(payload, id).then(function () {
       resetEventForm();
       showFormMessage("event-message", "Evento guardado.", false);
@@ -367,9 +450,13 @@
     var payload = {
       title: document.getElementById("task-name").value.trim(),
       due_date: document.getElementById("task-date").value,
-      assigned_to: document.getElementById("task-member").value,
+      assigned_to_members: getCheckedMemberIds("task-member-options"),
       completed: existingTask ? existingTask.completed : false
     };
+    if (!payload.assigned_to_members.length) {
+      showFormMessage("task-message", "Selecciona al menos una persona.", true);
+      return;
+    }
     window.AppActions.saveTask(payload, id).then(function () {
       resetTaskForm();
       showFormMessage("task-message", "Tarea guardada.", false);
@@ -397,6 +484,11 @@
       renderMenus(window.AppState.data);
     }
   });
+  document.getElementById("calendar-selected-day").addEventListener("change", function (event) {
+    if (!event.target.value || !window.AppState.data) { return; }
+    selectedCalendarDate = event.target.value;
+    renderSelectedDayEvents(window.AppState.data);
+  });
 
   document.getElementById("photo-form").addEventListener("submit", function (event) {
     event.preventDefault();
@@ -411,6 +503,9 @@
 
   document.getElementById("active-member").addEventListener("change", function (event) {
     localStorage.setItem("panel-familiar-member", event.target.value);
+    if (!document.getElementById("task-id").value) {
+      setCheckedMemberIds("task-member-options", event.target.value ? [event.target.value] : []);
+    }
     if (window.AppState && window.AppState.data) { render(window.AppState.data); }
   });
   document.getElementById("event-cancel").addEventListener("click", resetEventForm);

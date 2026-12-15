@@ -171,15 +171,101 @@
         legacyRequest(legacyTablePath("calendar_events", "select=*&order=event_date.asc"), "GET", null, session),
         legacyRequest(legacyTablePath("family_tasks", "select=*&order=due_date.asc"), "GET", null, session),
         legacyRequest(legacyTablePath("daily_menus", "select=*&order=menu_date.asc"), "GET", null, session),
+        legacyRequest(legacyTablePath("calendar_event_assignees", "select=event_id,member_id"), "GET", null, session),
+        legacyRequest(legacyTablePath("family_task_assignees", "select=task_id,member_id"), "GET", null, session),
         legacyReadPhotos(session)
       ]).then(function (results) {
         return {
           members: results[0],
-          events: results[1],
-          tasks: results[2],
+          events: attachAssignees(results[1], results[4], "event_id"),
+          tasks: attachAssignees(results[2], results[5], "task_id"),
           menus: results[3],
-          photos: results[4]
+          photos: results[6]
         };
+      });
+    });
+  }
+
+  function attachAssignees(records, assignmentRows, foreignKey) {
+    var assignmentsByRecord = {};
+    (assignmentRows || []).forEach(function (row) {
+      if (!assignmentsByRecord[row[foreignKey]]) { assignmentsByRecord[row[foreignKey]] = []; }
+      assignmentsByRecord[row[foreignKey]].push(row.member_id);
+    });
+    (records || []).forEach(function (record) {
+      var assignedMembers = assignmentsByRecord[record.id];
+      record.assigned_to_members = assignedMembers && assignedMembers.length ?
+        assignedMembers : (record.assigned_to ? [record.assigned_to] : []);
+    });
+    return records;
+  }
+
+  function selectedMemberIds(record) {
+    if (record && Array.isArray(record.assigned_to_members)) {
+      return record.assigned_to_members.slice();
+    }
+    return record && record.assigned_to ? [record.assigned_to] : [];
+  }
+
+  function assignmentPayload(record, memberIds) {
+    var payload = {};
+    Object.keys(record).forEach(function (key) {
+      if (key !== "assigned_to_members") { payload[key] = record[key]; }
+    });
+    payload.assigned_to = memberIds.length ? memberIds[0] : null;
+    return payload;
+  }
+
+  function syncAssignees(table, foreignKey, recordId, memberIds) {
+    if (legacyMode) {
+      return legacyRequireSession().then(function (session) {
+        return legacyRequest("/rest/v1/" + table + "?" + foreignKey + "=eq." +
+          encodeURIComponent(recordId), "DELETE", null, session).then(function () {
+          if (!memberIds.length) { return; }
+          var rows = memberIds.map(function (memberId) {
+            var row = {};
+            row[foreignKey] = recordId;
+            row.member_id = memberId;
+            return row;
+          });
+          return legacyRequest("/rest/v1/" + table, "POST", rows, session);
+        });
+      });
+    }
+
+    var activeClient = requireClient();
+    return activeClient.from(table).delete().eq(foreignKey, recordId).then(function (result) {
+      ensure(result);
+      if (!memberIds.length) { return; }
+      var rows = memberIds.map(function (memberId) {
+        var row = {};
+        row[foreignKey] = recordId;
+        row.member_id = memberId;
+        return row;
+      });
+      return activeClient.from(table).insert(rows).then(ensure);
+    });
+  }
+
+  function saveAssignedRecord(table, assignmentTable, foreignKey, record, id, required) {
+    var memberIds = selectedMemberIds(record);
+    if (required && !memberIds.length) {
+      return Promise.reject(new Error("Selecciona al menos una persona para asignar la tarea."));
+    }
+    var payload = assignmentPayload(record, memberIds);
+    var saveRecord;
+    if (legacyMode) {
+      saveRecord = legacySave(table, payload, id);
+    } else {
+      var activeClient = requireClient();
+      var query = id ? activeClient.from(table).update(payload).eq("id", id) :
+        activeClient.from(table).insert(payload);
+      saveRecord = query.select().single().then(ensure);
+    }
+    return saveRecord.then(function (savedRecord) {
+      return syncAssignees(assignmentTable, foreignKey, savedRecord.id, memberIds).then(function () {
+        savedRecord.assigned_to_members = memberIds;
+        return savedRecord;
       });
     });
   }
@@ -292,24 +378,22 @@
       activeClient.from("calendar_events").select("*").order("event_date", { ascending: true }),
       activeClient.from("family_tasks").select("*").order("due_date", { ascending: true }),
       activeClient.from("daily_menus").select("*").order("menu_date", { ascending: true }),
+      activeClient.from("calendar_event_assignees").select("event_id, member_id"),
+      activeClient.from("family_task_assignees").select("task_id, member_id"),
       listPhotos()
     ]).then(function (results) {
       return {
         members: ensure(results[0]),
-        events: ensure(results[1]),
-        tasks: ensure(results[2]),
+        events: attachAssignees(ensure(results[1]), ensure(results[4]), "event_id"),
+        tasks: attachAssignees(ensure(results[2]), ensure(results[5]), "task_id"),
         menus: ensure(results[3]),
-        photos: results[4]
+        photos: results[6]
       };
     });
   }
 
   function saveEvent(event, id) {
-    if (legacyMode) { return legacySave("calendar_events", event, id); }
-    var activeClient = requireClient();
-    var query = id ? activeClient.from("calendar_events").update(event).eq("id", id) :
-      activeClient.from("calendar_events").insert(event);
-    return query.select().single().then(ensure);
+    return saveAssignedRecord("calendar_events", "calendar_event_assignees", "event_id", event, id, false);
   }
 
   function saveMember(member, id) {
@@ -331,11 +415,7 @@
   }
 
   function saveTask(task, id) {
-    if (legacyMode) { return legacySave("family_tasks", task, id); }
-    var activeClient = requireClient();
-    var query = id ? activeClient.from("family_tasks").update(task).eq("id", id) :
-      activeClient.from("family_tasks").insert(task);
-    return query.select().single().then(ensure);
+    return saveAssignedRecord("family_tasks", "family_task_assignees", "task_id", task, id, true);
   }
 
   function updateTask(id, updates) {
@@ -447,6 +527,8 @@
     return requireClient().channel("panel-familiar-changes")
       .on("postgres_changes", { event: "*", schema: "public", table: "calendar_events" }, callback)
       .on("postgres_changes", { event: "*", schema: "public", table: "family_tasks" }, callback)
+      .on("postgres_changes", { event: "*", schema: "public", table: "calendar_event_assignees" }, callback)
+      .on("postgres_changes", { event: "*", schema: "public", table: "family_task_assignees" }, callback)
       .on("postgres_changes", { event: "*", schema: "public", table: "daily_menus" }, callback)
       .on("postgres_changes", { event: "*", schema: "public", table: "family_members" }, callback)
       .subscribe();

@@ -5,6 +5,7 @@
   var realtimeChannel = null;
   var refreshInProgress = false;
   var toastTimer = null;
+  var dailyReminderStorageKey = "panel-familiar-daily-reminder";
 
   function dateKey(date) {
     var year = date.getFullYear();
@@ -46,6 +47,63 @@
     toastTimer = setTimeout(function () { element.classList.remove("is-visible"); }, 2600);
   }
 
+  function showDailyReminder(data) {
+    if (document.hidden || document.visibilityState === "hidden") { return; }
+    var now = new Date();
+    if (now.getHours() < 20 || (now.getHours() === 20 && now.getMinutes() < 30)) { return; }
+
+    var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    var tomorrowKey = dateKey(tomorrow);
+    var events = data.events.filter(function (event) {
+      return event.event_date === tomorrowKey && event.notify_day_before !== false;
+    }).sort(function (left, right) {
+      var timeOrder = (left.event_time || "").localeCompare(right.event_time || "");
+      return timeOrder || left.title.localeCompare(right.title);
+    });
+    var signature = tomorrowKey + "|" + JSON.stringify(events.map(function (event) {
+      var assignedMembers = event.assigned_to_members ||
+        (event.assigned_to ? [event.assigned_to] : []);
+      return [
+        event.id,
+        event.title,
+        event.event_time || "",
+        assignedMembers.slice().sort()
+      ];
+    }));
+
+    var reminder = document.getElementById("daily-reminder");
+    var storageKey = dailyReminderStorageKey + "-" + (window.AppState.authMemberId || "shared");
+    if (localStorage.getItem(storageKey) === signature) {
+      if (!events.length) { reminder.hidden = true; }
+      return;
+    }
+    if (!events.length) {
+      localStorage.setItem(storageKey, signature);
+      reminder.hidden = true;
+      return;
+    }
+
+    localStorage.setItem(storageKey, signature);
+    document.getElementById("daily-reminder-title").textContent = "Agenda de mañana";
+    document.getElementById("daily-reminder-date").textContent =
+      tomorrow.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
+    var eventList = document.getElementById("daily-reminder-events");
+    eventList.textContent = "";
+    events.forEach(function (event) {
+      var item = document.createElement("li");
+      var time = event.event_time ? event.event_time.slice(0, 5) : "Todo el día";
+      var memberIds = event.assigned_to_members ||
+        (event.assigned_to ? [event.assigned_to] : []);
+      var memberNames = data.members.filter(function (member) {
+        return memberIds.indexOf(member.id) !== -1;
+      }).map(function (member) { return member.name; });
+      item.textContent = time + " · " + event.title +
+        (memberNames.length ? " — " + memberNames.join(", ") : " — Familia");
+      eventList.appendChild(item);
+    });
+    reminder.hidden = false;
+  }
+
   function renderAll() {
     if (!window.AppState.data) { return; }
     window.IpadView.render(window.AppState.data);
@@ -59,6 +117,7 @@
       window.AppState.data = data;
       document.getElementById("data-error").hidden = true;
       renderAll();
+      showDailyReminder(data);
       setStatus("Sincronizado", "status-online");
     }).catch(function (error) {
       setStatus("Error de conexión", "status-error");
@@ -86,6 +145,7 @@
     if (refreshTimer) { clearInterval(refreshTimer); }
     refreshTimer = setInterval(function () {
       refreshData(false).catch(function () {});
+      if (window.AppState.data) { showDailyReminder(window.AppState.data); }
       window.IpadView.loadWeather(false);
     }, 30000);
   }
@@ -133,7 +193,7 @@
         title: event.title,
         date: event.event_date,
         time: event.event_time,
-        assignedTo: event.assigned_to
+        assignedTo: event.assigned_to_members || (event.assigned_to ? [event.assigned_to] : [])
       }, id ? "Evento actualizado" : "Evento añadido");
     },
     removeEvent: function (id) {
@@ -144,7 +204,8 @@
         action: "deleted",
         title: event && event.title,
         date: event && event.event_date,
-        time: event && event.event_time
+        time: event && event.event_time,
+        assignedTo: event ? (event.assigned_to_members || (event.assigned_to ? [event.assigned_to] : [])) : []
       }, "Evento borrado");
     },
     saveTask: function (task, id) {
@@ -154,7 +215,7 @@
         action: "created",
         title: task.title,
         date: task.due_date,
-        assignedTo: task.assigned_to
+        assignedTo: task.assigned_to_members || (task.assigned_to ? [task.assigned_to] : [])
       }, "Tarea añadida");
     },
     toggleTask: function (task) {
@@ -225,6 +286,7 @@
       window.AppState.authMemberId = null;
       window.AppState.data = null;
       window.IpadView.stopIdleScreensaver();
+      document.getElementById("daily-reminder").hidden = true;
       document.getElementById("data-error").hidden = true;
       setSignedIn(false);
       setStatus("Sesión cerrada", "status-waiting");
@@ -239,6 +301,14 @@
   function initialize() {
     document.getElementById("login-form").addEventListener("submit", login);
     document.getElementById("logout-button").addEventListener("click", logout);
+    document.getElementById("daily-reminder-close").addEventListener("click", function () {
+      document.getElementById("daily-reminder").hidden = true;
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && window.AppState.data) {
+        showDailyReminder(window.AppState.data);
+      }
+    });
     window.IpadView.refreshClock();
     window.IpadView.loadWeather(true);
     setInterval(window.IpadView.refreshClock, 1000);
@@ -260,6 +330,7 @@
         if (!session) {
           setSignedIn(false);
           window.IpadView.stopIdleScreensaver();
+          document.getElementById("daily-reminder").hidden = true;
           window.FamilyData.removeSubscription(realtimeChannel);
           if (refreshTimer) { clearInterval(refreshTimer); }
           setStatus("Sesión cerrada", "status-waiting");

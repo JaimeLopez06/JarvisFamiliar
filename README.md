@@ -1,6 +1,6 @@
 # Panel Familiar
 
-Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en iPad, sincronización Realtime y actualización de respaldo cada 30 segundos. En navegadores antiguos donde no se carga el SDK v2, usa una conexión compatible mediante XMLHttpRequest y actualización periódica (sin Realtime).
+Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, selección de día para consultar sus eventos, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en iPad, sincronización Realtime y actualización de respaldo cada 30 segundos. En navegadores antiguos donde no se carga el SDK v2, usa una conexión compatible mediante XMLHttpRequest y actualización periódica (sin Realtime).
 
 ## Requisitos
 
@@ -10,11 +10,15 @@ Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pag
 
 ## Configuración en Supabase
 
-1. Abre **SQL Editor > New query**, pega el contenido de `supabase/schema.sql` y pulsa **Run**. Esto crea las tablas, los perfiles Alicia, Mamá, Papá, Jaime y Hogar, las políticas RLS autenticadas y el bucket privado `family-photos`.
+1. Abre **SQL Editor > New query**, pega el contenido actualizado de `supabase/schema.sql` y pulsa **Run**. Además de crear las tablas y políticas, añade las relaciones para asignar eventos y tareas a varias personas y migra automáticamente las asignaciones existentes. Es seguro volver a ejecutarlo al actualizar el esquema. También crea los perfiles Alicia, Mamá, Papá, Jaime y Hogar y el bucket privado `family-photos`.
 2. En **Authentication > Users**, crea una cuenta por persona y desactiva los registros públicos. En los metadatos de cada usuario, asigna `family_member_id` así: Alicia `member-1`, Mamá `member-2`, Papá `member-3`, Jaime `member-4` y Hogar `member-5`. La app selecciona automáticamente el perfil asociado a la sesión. El SQL activa Realtime; las políticas permiten datos solamente a sesiones autenticadas y el bucket de fotos es privado.
 3. En **Project Settings > API**, copia la **Project URL** y la clave pública **anon / publishable** a `js/config.js` (`supabaseUrl` y `supabaseAnonKey`). No pongas nunca la `service_role` en el navegador.
 
 Al iniciar sesión por primera vez en cada dispositivo se conserva la sesión de Supabase. Los metadatos vinculan cada cuenta al perfil que muestra la app; el selector se bloquea para esa cuenta, pero se pueden seguir asignando tareas y eventos a cualquier miembro. Estos metadatos solo identifican el perfil en la interfaz: todas las cuentas autenticadas comparten los mismos permisos familiares de RLS. Cambia nombres y colores en `family_members` cuando quieras.
+
+En los formularios móviles puedes marcar varias personas para un evento o una tarea. Si un evento no tiene ninguna persona marcada, se considera de toda la familia; las tareas requieren al menos una persona. Para activar esta función en una instalación existente, ejecuta el SQL actualizado antes de publicar los archivos nuevos.
+
+Todos los días a las 20:30, según la hora local del dispositivo, la web muestra un resumen de los eventos del día siguiente. Cada evento tiene una casilla para incluirlo o excluirlo del aviso. El resumen aparece en los dispositivos que tengan la web abierta y con sesión iniciada; no es una notificación del sistema ni se muestra cuando la web está cerrada.
 
 ## Avisos por correo
 

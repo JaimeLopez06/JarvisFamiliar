@@ -2,6 +2,7 @@
   "use strict";
 
   var monthOffset = 0;
+  var selectedCalendarDate = window.AppUtils.dateKey(new Date());
   var menuDayOffset = 0;
   var photoIndex = 0;
   var photoTimer = null;
@@ -24,8 +25,32 @@
     return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
   }
 
-  function eventMember(data, id) {
-    return data.members.filter(function (member) { return member.id === id; })[0];
+  function assignedMembers(data, record) {
+    var memberIds = record && Array.isArray(record.assigned_to_members) ?
+      record.assigned_to_members : (record && record.assigned_to ? [record.assigned_to] : []);
+    return data.members.filter(function (member) { return memberIds.indexOf(member.id) !== -1; });
+  }
+
+  function appendAssignmentLabels(container, data, record) {
+    var members = assignedMembers(data, record);
+    if (!members.length) {
+      var family = document.createElement("span");
+      family.className = "assignee-label is-family";
+      family.textContent = "Familia";
+      container.appendChild(family);
+      return;
+    }
+    members.forEach(function (member) {
+      var label = document.createElement("span");
+      label.className = "assignee-label";
+      var dot = document.createElement("i");
+      dot.style.backgroundColor = member.color;
+      var name = document.createElement("span");
+      name.textContent = member.name;
+      label.appendChild(dot);
+      label.appendChild(name);
+      container.appendChild(label);
+    });
   }
 
   function makeCalendar(data) {
@@ -46,8 +71,20 @@
     for (var day = 1; day <= days; day += 1) {
       var key = window.AppUtils.dateKey(new Date(first.getFullYear(), first.getMonth(), day));
       var matching = data.events.filter(function (event) { return event.event_date === key; });
-      var cell = document.createElement("div");
-      cell.className = "calendar-day" + (key === todayKey ? " is-today" : "");
+      var cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "calendar-day" + (key === todayKey ? " is-today" : "") +
+        (key === selectedCalendarDate ? " is-selected" : "");
+      cell.setAttribute("aria-label", dateFromKey(key).toLocaleDateString("es-ES", {
+        weekday: "long", day: "numeric", month: "long", year: "numeric"
+      }) + (matching.length ? ", " + matching.length + (matching.length === 1 ? " evento" : " eventos") : ""));
+      cell.setAttribute("aria-pressed", key === selectedCalendarDate ? "true" : "false");
+      (function (dateKey) {
+        cell.addEventListener("click", function () {
+          selectedCalendarDate = dateKey;
+          if (window.AppState && window.AppState.data) { renderDashboard(window.AppState.data); }
+        });
+      }(key));
       var number = document.createElement("span");
       number.className = "day-number";
       number.textContent = day;
@@ -55,12 +92,24 @@
       if (matching.length) {
         var dots = document.createElement("span");
         dots.className = "day-dots";
-        matching.slice(0, 4).forEach(function (event) {
-          var dot = document.createElement("i");
-          var person = eventMember(data, event.assigned_to);
-          dot.style.backgroundColor = person ? person.color : "#899b8b";
-          dot.title = event.title;
-          dots.appendChild(dot);
+        var dotsAdded = 0;
+        matching.forEach(function (event) {
+          var members = assignedMembers(data, event);
+          if (!members.length && dotsAdded < 4) {
+            var familyDot = document.createElement("i");
+            familyDot.style.backgroundColor = "#899b8b";
+            familyDot.title = event.title + " · Familia";
+            dots.appendChild(familyDot);
+            dotsAdded += 1;
+          }
+          members.forEach(function (member) {
+            if (dotsAdded >= 4) { return; }
+            var dot = document.createElement("i");
+            dot.style.backgroundColor = member.color;
+            dot.title = event.title + " · " + member.name;
+            dots.appendChild(dot);
+            dotsAdded += 1;
+          });
         });
         cell.appendChild(dots);
         cell.title = matching.map(function (event) { return event.title; }).join(", ");
@@ -81,14 +130,15 @@
   }
 
   function renderUpcoming(data) {
-    var todayKey = window.AppUtils.dateKey(new Date());
-    var events = data.events.filter(function (event) { return event.event_date >= todayKey; })
-      .sort(function (a, b) { return (a.event_date + (a.event_time || "")).localeCompare(b.event_date + (b.event_time || "")); })
-      .slice(0, 5);
+    var events = data.events.filter(function (event) { return event.event_date === selectedCalendarDate; })
+      .sort(function (a, b) { return (a.event_time || "").localeCompare(b.event_time || ""); });
     var list = document.getElementById("upcoming-events");
+    var selectedDate = dateFromKey(selectedCalendarDate);
+    document.getElementById("calendar-selected-date").textContent =
+      selectedDate.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
     list.textContent = "";
     if (!events.length) {
-      list.appendChild(window.AppUtils.emptyMessage("No hay planes próximos."));
+      list.appendChild(window.AppUtils.emptyMessage("No hay eventos para este día."));
       return;
     }
     events.forEach(function (event) {
@@ -96,14 +146,12 @@
       row.className = "upcoming-item";
       var date = document.createElement("span");
       date.className = "upcoming-date";
-      date.textContent = dateFromKey(event.event_date).toLocaleDateString("es-ES", { weekday: "short", day: "numeric" });
+      date.textContent = event.event_time ? event.event_time.slice(0, 5) : "Todo el día";
       var title = document.createElement("strong");
       title.textContent = event.title;
-      var person = eventMember(data, event.assigned_to);
       var member = document.createElement("span");
       member.className = "upcoming-member";
-      member.textContent = person ? person.name : "Familia";
-      if (person) { member.style.color = person.color; }
+      appendAssignmentLabels(member, data, event);
       row.appendChild(date);
       row.appendChild(title);
       row.appendChild(member);
@@ -141,10 +189,11 @@
       body.className = "dashboard-task-body";
       var title = document.createElement("strong");
       title.textContent = task.title;
-      var person = eventMember(data, task.assigned_to);
       var detail = document.createElement("span");
-      detail.textContent = (person ? person.name : "Familia") + " · " + dateFromKey(task.due_date).toLocaleDateString("es-ES", { day: "numeric", month: "short" });
-      if (person) { detail.style.color = person.color; }
+      detail.className = "dashboard-task-assignees";
+      appendAssignmentLabels(detail, data, task);
+      detail.appendChild(document.createTextNode(" · " +
+        dateFromKey(task.due_date).toLocaleDateString("es-ES", { day: "numeric", month: "short" })));
       body.appendChild(title);
       body.appendChild(detail);
       row.appendChild(marker);
@@ -345,10 +394,14 @@
 
   document.getElementById("month-prev").addEventListener("click", function () {
     monthOffset -= 1;
+    var previousMonth = new Date(new Date().getFullYear(), new Date().getMonth() + monthOffset, 1);
+    selectedCalendarDate = window.AppUtils.dateKey(previousMonth);
     if (window.AppState) { renderDashboard(window.AppState.data); }
   });
   document.getElementById("month-next").addEventListener("click", function () {
     monthOffset += 1;
+    var nextMonth = new Date(new Date().getFullYear(), new Date().getMonth() + monthOffset, 1);
+    selectedCalendarDate = window.AppUtils.dateKey(nextMonth);
     if (window.AppState) { renderDashboard(window.AppState.data); }
   });
   document.getElementById("dashboard-menu-prev").addEventListener("click", function () {

@@ -9,6 +9,9 @@
   --wood-soft: #f1e8df;
   --charcoal: #262522;
   --coral: #b87355;
+  --holiday-pine: #536858;
+  --holiday-berry: #a96863;
+  --holiday-gold: #b69a68;
   --shadow: 0 12px 35px rgba(40, 34, 28, 0.07);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: var(--ink);
@@ -18,16 +21,20 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--paper); }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 4% 2%, rgba(83, 104, 88, 0.045), transparent 31%), radial-gradient(ellipse at 96% 3%, rgba(169, 104, 99, 0.035), transparent 27%), var(--paper); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0.28); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.app-shell { width: 100%; max-width: 1720px; min-height: 100vh; margin: 0 auto; padding: 18px 26px 26px; }
-.topbar { height: 54px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+.family-background { position: fixed; z-index: 0; top: -18px; right: -18px; bottom: -18px; left: -18px; overflow: hidden; pointer-events: none; }
+.family-background img { width: 100%; height: 100%; display: block; object-fit: cover; filter: blur(4px); opacity: 0.38; }
+.app-shell { position: relative; z-index: 1; width: 100%; max-width: 1720px; min-height: 100vh; margin: 0 auto; padding: 18px 26px 26px; }
+.topbar { position: relative; height: 54px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+.topbar:after { position: absolute; right: 7px; bottom: -8px; left: 7px; height: 3px; content: ""; background: linear-gradient(90deg, transparent, var(--holiday-pine) 16%, var(--holiday-pine) 43%, var(--holiday-gold) 43%, var(--holiday-gold) 48%, var(--holiday-berry) 48%, var(--holiday-berry) 52%, var(--holiday-gold) 52%, var(--holiday-gold) 57%, var(--holiday-pine) 57%, var(--holiday-pine) 84%, transparent); opacity: 0.62; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-size: 19px; letter-spacing: -0.5px; }
 .brand strong { font-weight: 750; }
-.brand-mark { width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: var(--charcoal); font-size: 23px; }
+.brand-mark { position: relative; width: 35px; height: 35px; display: grid; place-items: center; border-radius: 12px; color: #fff; background: var(--holiday-pine); }
+.brand-icon { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .topbar-actions { display: flex; align-items: center; gap: 16px; }
 .fullscreen-toggle { display: none; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: #fff; font-size: 12px; font-weight: 650; opacity: 0.65; transition: opacity 150ms ease, background 150ms ease; }
 .fullscreen-toggle:hover, .fullscreen-toggle:focus { opacity: 1; }
@@ -53,7 +60,8 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .dashboard-right { display: grid; grid-template-rows: minmax(0, 0.88fr) minmax(0, 1.12fr); gap: 16px; }
 .dashboard-top-row, .dashboard-bottom-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
 .panel { overflow: hidden; min-width: 0; padding: 22px; border: 1px solid rgba(224, 218, 209, 0.9); border-radius: 20px; background: var(--panel); box-shadow: var(--shadow); }
-.calendar-panel { height: 100%; display: flex; flex-direction: column; padding: 25px 24px; }
+.calendar-panel { height: 100%; display: flex; flex-direction: column; padding: 25px 24px; border-top: 2px solid rgba(83, 104, 88, 0.42); }
+.calendar-panel .eyebrow { color: var(--holiday-pine); }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .panel-heading h1, .panel-heading h2, .mobile-section-heading h2 { margin: 4px 0 0; font-size: 23px; letter-spacing: -0.7px; }
 .eyebrow { color: var(--muted); text-transform: uppercase; letter-spacing: 1.3px; font-size: 10px; font-weight: 750; }
@@ -66,9 +74,9 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .calendar-weekdays { margin-bottom: 7px; color: #89827a; font-weight: 700; font-size: 10px; }
 .calendar-day { position: relative; width: 100%; height: 44px; height: clamp(36px, 6.5vh, 58px); display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 3px; padding: 0; border: 0; border-radius: 10px; color: #45413d; background: transparent; font-size: 12px; }
 .calendar-day.is-empty { pointer-events: none; }
-.calendar-day.is-today .day-number { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; color: #fff; background: var(--wood); font-weight: 700; }
-.calendar-day.is-selected { box-shadow: inset 0 0 0 2px var(--wood); }
-.calendar-day.is-selected.is-today .day-number { color: var(--wood-dark); background: #fff; box-shadow: inset 0 0 0 1px var(--wood); }
+.calendar-day.is-today .day-number { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; color: #fff; background: var(--holiday-pine); font-weight: 700; }
+.calendar-day.is-selected { box-shadow: inset 0 0 0 2px var(--holiday-gold); }
+.calendar-day.is-selected.is-today .day-number { color: var(--holiday-pine); background: #fff; box-shadow: inset 0 0 0 1px var(--holiday-pine); }
 .day-dots { height: 4px; display: flex; gap: 3px; }
 .day-dots i, .legend-item i { width: 5px; height: 5px; border-radius: 50%; }
 .calendar-legend { display: flex; flex-wrap: wrap; gap: 7px 12px; padding: 12px 0 14px; border-bottom: 1px solid var(--line); }
@@ -89,11 +97,12 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .date-chip, .count-chip { padding: 6px 9px; border-radius: 10px; color: var(--wood-dark); background: var(--wood-soft); text-transform: capitalize; font-size: 10px; font-weight: 700; white-space: nowrap; }
 .meal { display: flex; align-items: center; gap: 12px; margin-top: 13px; }
 .meal-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; color: var(--wood-dark); background: var(--wood-soft); font-size: 19px; }
+.meal-icon:not(.dinner-icon) { color: var(--holiday-pine); background: #edf0e9; }
 .dinner-icon { color: var(--charcoal); background: #eeece8; }
 .meal div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .meal div span { color: var(--muted); font-size: 10px; }
 .meal strong { overflow: hidden; text-overflow: ellipsis; font-size: 13px; white-space: nowrap; }
-.menu-panel { display: flex; flex-direction: column; }
+.menu-panel { display: flex; flex-direction: column; border-top: 2px solid rgba(169, 104, 99, 0.36); }
 .menu-day-navigation { display: flex; align-items: center; gap: 7px; }
 .dashboard-menu-navigation .icon-button { width: 28px; height: 28px; }
 .mobile-menu-navigation { justify-content: space-between; margin: 8px 0 12px; }
@@ -104,13 +113,13 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .menu-day-summary .meal { margin-top: 0; }
 .menu-day-summary .meal + .meal { margin-top: 13px; }
 .menu-summary-actions { display: flex; gap: 7px; margin-top: 15px; }
-.weather-panel { display: flex; align-items: center; flex-direction: column; justify-content: center; text-align: center; background: #efe9e1; }
+.weather-panel { display: flex; align-items: center; flex-direction: column; justify-content: center; text-align: center; background: #eef0e9; }
 .weather-panel .eyebrow { text-transform: none; letter-spacing: 0.3px; }
 .clock { margin-top: 7px; font-size: 52px; font-size: clamp(38px, 5vw, 64px); font-weight: 300; line-height: 1.1; letter-spacing: -3px; }
 .today-date { margin-top: 5px; color: #6d675f; text-transform: capitalize; font-size: 12px; }
-.calendar-responsible { display: inline-flex; align-items: center; gap: 8px; margin: -5px 0 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: #faf9f7; font-size: 11px; }
+.calendar-responsible { display: inline-flex; align-items: center; gap: 8px; margin: -5px 0 12px; padding: 7px 10px; border: 1px solid rgba(182, 154, 104, 0.42); border-radius: 10px; color: var(--muted); background: #f5f5ef; font-size: 11px; }
 .calendar-responsible strong { color: var(--ink); }
-.responsible-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: var(--wood); }
+.responsible-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: var(--holiday-pine); }
 .weather-summary { display: flex; align-items: center; gap: 8px; margin-top: 13px; }
 .weather-summary span { font-size: 23px; }
 .weather-summary strong { font-size: 21px; }
@@ -124,6 +133,7 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .dashboard-task-body strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .dashboard-task-body span { font-size: 10px; }
 .photo-caption { color: var(--muted); font-size: 10px; text-align: right; }
+.photo-caption:before { margin-right: 5px; color: var(--holiday-berry); content: "✦"; }
 .photo-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; border-radius: 14px; background: #f0ede8; }
 .family-photo { width: 100%; height: 100%; object-fit: cover; animation: appear 350ms ease-out; }
 @keyframes appear { from { opacity: 0.7; } to { opacity: 1; } }
@@ -248,6 +258,7 @@ body.page-fullscreen .auth-panel { min-height: calc(100vh - 44px); }
 
 @media (max-width: 767px) {
   body { min-height: 100%; }
+  .family-background img { filter: blur(3px); opacity: 0.34; }
   .app-shell { min-height: 100vh; padding: 0 0 78px; }
   .screensaver-info { right: 24px; bottom: 8vh; left: 24px; }
   .screensaver-clock { font-size: 22vw; }
@@ -255,8 +266,10 @@ body.page-fullscreen .auth-panel { min-height: calc(100vh - 44px); }
   .screensaver-weather { flex-wrap: wrap; gap: 8px; font-size: 14px; }
   .screensaver-weather-icon { font-size: 20px; }
   .topbar { height: 50px; margin: 0; padding: 0 17px; }
+  .topbar:after { right: 17px; bottom: 0; left: 17px; }
   .brand { gap: 7px; font-size: 16px; }
-  .brand-mark { width: 30px; height: 30px; border-radius: 10px; font-size: 20px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 10px; }
+  .brand-icon { width: 22px; height: 22px; }
   .topbar-actions { gap: 8px; }
   .connection-status { font-size: 10px; }
   .quiet-button { padding: 6px; font-size: 10px; }

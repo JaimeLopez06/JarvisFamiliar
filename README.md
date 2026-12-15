@@ -22,6 +22,8 @@ El esquema también crea dos rutinas semanales: «Recoge la ropa sucia», asigna
 
 El calendario muestra quién es el responsable del día según la fecha local: Alicia en días impares y Jaime en días pares.
 
+El fondo desenfocado usa `images (1).jpg` en la raíz del proyecto. Incluye ese archivo al publicar; si el repositorio de GitHub es público, la imagen también será accesible públicamente.
+
 Todos los días a las 20:30, según la hora local del dispositivo, la web muestra un resumen de los eventos del día siguiente. Cada evento tiene una casilla para incluirlo o excluirlo del aviso. El resumen aparece en los dispositivos que tengan la web abierta y con sesión iniciada; no es una notificación del sistema ni se muestra cuando la web está cerrada.
 
 En horizontal, el botón **Pantalla completa** intenta usar el modo nativo del navegador y oculta la cabecera del panel. Si Safari no admite pantalla completa desde una página web, solo se puede ocultar la interfaz del panel; para quitar también las barras de Safari, añade la web a la pantalla de inicio.

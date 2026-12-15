@@ -43,6 +43,10 @@
     document.getElementById("auth-panel").hidden = isSignedIn;
     document.getElementById("app-content").hidden = !isSignedIn;
     document.getElementById("logout-button").hidden = !isSignedIn;
+    if (!isSignedIn) {
+      document.getElementById("family-background").hidden = true;
+      document.getElementById("family-background-image").removeAttribute("src");
+    }
   }
 
   function setSessionProfile(session) {
@@ -174,8 +178,20 @@
 
   function renderAll() {
     if (!window.AppState.data) { return; }
+    renderFamilyBackground();
     window.IpadView.render(window.AppState.data);
     window.MobileView.render(window.AppState.data);
+  }
+
+  function renderFamilyBackground() {
+    var layer = document.getElementById("family-background");
+    var image = document.getElementById("family-background-image");
+    var backgroundPath = "images%20(1).jpg";
+    if (image.getAttribute("data-background-path") !== backgroundPath) {
+      image.setAttribute("data-background-path", backgroundPath);
+      image.src = backgroundPath;
+    }
+    layer.hidden = false;
   }
 
   function refreshData(showError) {

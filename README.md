@@ -20,7 +20,7 @@ En los formularios móviles puedes marcar varias personas para un evento o una t
 
 El esquema también crea dos rutinas semanales: «Recoge la ropa sucia», asignada a Alicia los martes y a Jaime los viernes. Al abrir el panel, se generan automáticamente las ocurrencias de los próximos 14 días sin duplicarlas. Como GitHub Pages es estático, deben abrirse la web al menos una vez dentro de ese periodo para que se creen las siguientes tareas; no se generan mientras todos los dispositivos estén cerrados. Ejecuta el `schema.sql` actualizado y publica los archivos para activar las rutinas.
 
-El panel muestra el responsable del día según la fecha local: Alicia en días impares y Jaime en días pares.
+El calendario muestra quién es el responsable del día según la fecha local: Alicia en días impares y Jaime en días pares.
 
 Todos los días a las 20:30, según la hora local del dispositivo, la web muestra un resumen de los eventos del día siguiente. Cada evento tiene una casilla para incluirlo o excluirlo del aviso. El resumen aparece en los dispositivos que tengan la web abierta y con sesión iniciada; no es una notificación del sistema ni se muestra cuando la web está cerrada.
 

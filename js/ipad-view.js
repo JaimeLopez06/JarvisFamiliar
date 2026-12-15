@@ -175,8 +175,8 @@
     renderUpcoming(data);
     renderMenuDay(data);
     var responsible = window.AppUtils.dailyResponsible(data, new Date());
-    document.getElementById("daily-responsible-name").textContent = responsible.name;
-    document.querySelector(".daily-responsible .responsible-dot").style.backgroundColor = responsible.color;
+    document.getElementById("dashboard-calendar-responsible-name").textContent = responsible.name;
+    document.querySelector(".ipad-dashboard .calendar-responsible .responsible-dot").style.backgroundColor = responsible.color;
     var tasks = data.tasks.filter(function (task) { return !task.completed; })
       .sort(function (a, b) { return a.due_date.localeCompare(b.due_date); }).slice(0, 8);
     document.getElementById("task-count").textContent = tasks.length + (tasks.length === 1 ? " pendiente" : " pendientes");

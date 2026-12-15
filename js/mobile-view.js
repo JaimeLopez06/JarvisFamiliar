@@ -316,8 +316,8 @@
     document.getElementById("mobile-today-date").textContent =
       new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
     var responsible = window.AppUtils.dailyResponsible(data, new Date());
-    document.getElementById("mobile-daily-responsible-name").textContent = responsible.name;
-    document.querySelector(".mobile-daily-responsible .responsible-dot").style.backgroundColor = responsible.color;
+    document.getElementById("mobile-calendar-responsible-name").textContent = responsible.name;
+    document.querySelector(".mobile-app .calendar-responsible .responsible-dot").style.backgroundColor = responsible.color;
     document.getElementById("mobile-lunch").textContent = menu && menu.lunch ? menu.lunch : "Sin plan todavía";
     document.getElementById("mobile-dinner").textContent = menu && menu.dinner ? menu.dinner : "Sin plan todavía";
 

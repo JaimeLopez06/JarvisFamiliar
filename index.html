@@ -67,6 +67,10 @@
                 <button id="month-next" class="icon-button" type="button" aria-label="Mes siguiente">›</button>
               </div>
             </div>
+            <div class="calendar-responsible">
+              <span class="responsible-dot" aria-hidden="true"></span>
+              <span>Responsable: <strong id="dashboard-calendar-responsible-name"></strong></span>
+            </div>
             <div class="calendar-weekdays" aria-hidden="true">
               <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
             </div>
@@ -98,10 +102,6 @@
               <span class="eyebrow" id="weather-place">En casa</span>
               <div id="clock" class="clock">--:--</div>
               <div id="today-date" class="today-date"></div>
-              <div class="daily-responsible">
-                <span class="responsible-dot" aria-hidden="true"></span>
-                <span class="responsible-copy"><span>Responsable del día</span><strong id="daily-responsible-name"></strong></span>
-              </div>
               <div class="weather-summary"><span id="weather-icon" aria-hidden="true">·</span><strong id="weather-temperature">--°</strong></div>
               <div id="weather-description" class="weather-description">Cargando el tiempo</div>
             </section>
@@ -139,10 +139,6 @@
           <section class="mobile-tab" data-tab-panel="hoy">
             <div class="mobile-date-card">
               <span class="eyebrow">Hoy</span><strong id="mobile-today-date"></strong>
-              <div class="mobile-daily-responsible">
-                <span class="responsible-dot" aria-hidden="true"></span>
-                <span>Responsable del día: <strong id="mobile-daily-responsible-name"></strong></span>
-              </div>
               <div class="mobile-meals">
                 <div><span>Comida</span><strong id="mobile-lunch">Sin plan todavía</strong></div>
                 <div><span>Cena</span><strong id="mobile-dinner">Sin plan todavía</strong></div>
@@ -156,6 +152,10 @@
 
           <section class="mobile-tab" data-tab-panel="calendario" hidden>
             <div class="mobile-section-heading"><div><span class="eyebrow">Planes compartidos</span><h2>Calendario</h2></div></div>
+            <div class="calendar-responsible mobile-calendar-responsible">
+              <span class="responsible-dot" aria-hidden="true"></span>
+              <span>Responsable: <strong id="mobile-calendar-responsible-name"></strong></span>
+            </div>
             <div class="calendar-day-picker">
               <label for="calendar-selected-day">Ver eventos del día</label>
               <input id="calendar-selected-day" type="date">

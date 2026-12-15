@@ -108,11 +108,9 @@ button:focus, input:focus, select:focus { outline: 3px solid rgba(138, 99, 67, 0
 .weather-panel .eyebrow { text-transform: none; letter-spacing: 0.3px; }
 .clock { margin-top: 7px; font-size: 52px; font-size: clamp(38px, 5vw, 64px); font-weight: 300; line-height: 1.1; letter-spacing: -3px; }
 .today-date { margin-top: 5px; color: #6d675f; text-transform: capitalize; font-size: 12px; }
-.daily-responsible { display: flex; align-items: center; gap: 8px; margin-top: 10px; text-align: left; }
+.calendar-responsible { display: inline-flex; align-items: center; gap: 8px; margin: -5px 0 12px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); background: #faf9f7; font-size: 11px; }
+.calendar-responsible strong { color: var(--ink); }
 .responsible-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: var(--wood); }
-.responsible-copy { display: flex; align-items: baseline; gap: 5px; }
-.responsible-copy > span { color: #6d675f; font-size: 10px; }
-.responsible-copy > strong { color: var(--ink); font-size: 12px; }
 .weather-summary { display: flex; align-items: center; gap: 8px; margin-top: 13px; }
 .weather-summary span { font-size: 23px; }
 .weather-summary strong { font-size: 21px; }
@@ -272,9 +270,7 @@ body.page-fullscreen .auth-panel { min-height: calc(100vh - 44px); }
   .mobile-date-card { padding: 19px; border-radius: 18px; color: #fff; background: var(--wood); }
   .mobile-date-card .eyebrow { color: #f0e5d9; }
   .mobile-date-card > strong { display: block; margin-top: 7px; text-transform: capitalize; font-size: 21px; }
-  .mobile-daily-responsible { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #fff; font-size: 13px; }
-  .mobile-daily-responsible .responsible-dot { width: 10px; height: 10px; background: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.28); }
-  .mobile-daily-responsible strong { font-size: 14px; }
+  .mobile-calendar-responsible { margin: 0 0 11px; }
   .mobile-meals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 17px; }
   .mobile-meals div { min-width: 0; padding: 11px; border-radius: 12px; background: rgba(38,37,34,0.16); }
   .mobile-meals span, .mobile-meals strong { display: block; }

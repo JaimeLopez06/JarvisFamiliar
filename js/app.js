@@ -23,6 +23,16 @@
     return message;
   }
 
+  function dailyResponsible(data, date) {
+    var memberId = date.getDate() % 2 === 1 ? "member-1" : "member-4";
+    var fallbackName = date.getDate() % 2 === 1 ? "Alicia" : "Jaime";
+    var member = (data.members || []).filter(function (item) { return item.id === memberId; })[0];
+    return {
+      name: member ? member.name : fallbackName,
+      color: member ? member.color : "#8a6343"
+    };
+  }
+
   function setStatus(text, className) {
     var status = document.getElementById("connection-status");
     status.textContent = text;
@@ -428,7 +438,11 @@
     });
   }
 
-  window.AppUtils = { dateKey: dateKey, emptyMessage: emptyMessage };
+  window.AppUtils = {
+    dateKey: dateKey,
+    emptyMessage: emptyMessage,
+    dailyResponsible: dailyResponsible
+  };
   window.AppState = { data: null, authMemberId: null };
   document.addEventListener("DOMContentLoaded", initialize);
 }());

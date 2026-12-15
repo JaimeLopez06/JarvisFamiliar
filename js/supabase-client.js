@@ -392,6 +392,88 @@
     });
   }
 
+  function localDateKey(date) {
+    var month = String(date.getMonth() + 1);
+    var day = String(date.getDate());
+    return date.getFullYear() + "-" + (month.length < 2 ? "0" : "") + month +
+      "-" + (day.length < 2 ? "0" : "") + day;
+  }
+
+  function ensureRecurringTasks() {
+    var readRules;
+    if (legacyMode) {
+      readRules = legacyRequireSession().then(function (session) {
+        return legacyRequest(legacyTablePath("family_recurring_task_rules",
+          "select=id,title,weekday,member_id&is_active=eq.true"), "GET", null, session);
+      });
+    } else {
+      readRules = requireClient().from("family_recurring_task_rules")
+        .select("id, title, weekday, member_id")
+        .eq("is_active", true)
+        .then(ensure);
+    }
+
+    return readRules.then(function (rules) {
+      var firstDay = new Date();
+      firstDay.setHours(0, 0, 0, 0);
+      var occurrences = [];
+      for (var offset = 0; offset < 14; offset += 1) {
+        var dueDate = new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate() + offset);
+        var date = localDateKey(dueDate);
+        rules.forEach(function (rule) {
+          if (dueDate.getDay() === Number(rule.weekday)) {
+            occurrences.push({
+              title: rule.title,
+              due_date: date,
+              assigned_to: rule.member_id,
+              recurring_rule_id: rule.id,
+              recurrence_date: date,
+              completed: false
+            });
+          }
+        });
+      }
+      if (!occurrences.length) { return 0; }
+
+      var saveOccurrences;
+      if (legacyMode) {
+        saveOccurrences = legacyRequireSession().then(function (session) {
+          return legacyRequest(
+            "/rest/v1/family_tasks?on_conflict=recurring_rule_id%2Crecurrence_date",
+            "POST",
+            occurrences,
+            session,
+            { Prefer: "resolution=ignore-duplicates,return=representation" }
+          );
+        });
+      } else {
+        saveOccurrences = requireClient().from("family_tasks")
+          .upsert(occurrences, {
+            onConflict: "recurring_rule_id,recurrence_date",
+            ignoreDuplicates: true
+          })
+          .select()
+          .then(ensure);
+      }
+
+      return saveOccurrences.then(function (createdTasks) {
+        if (!createdTasks || !createdTasks.length) { return 0; }
+        var assignees = createdTasks.map(function (task) {
+          return { task_id: task.id, member_id: task.assigned_to };
+        });
+        if (legacyMode) {
+          return legacyRequireSession().then(function (session) {
+            return legacyRequest("/rest/v1/family_task_assignees", "POST", assignees, session)
+              .then(function () { return createdTasks.length; });
+          });
+        }
+        return requireClient().from("family_task_assignees").insert(assignees)
+          .then(ensure)
+          .then(function () { return createdTasks.length; });
+      });
+    });
+  }
+
   function saveEvent(event, id) {
     return saveAssignedRecord("calendar_events", "calendar_event_assignees", "event_id", event, id, false);
   }
@@ -546,6 +628,7 @@
     signOut: signOut,
     onAuthChange: onAuthChange,
     readAll: readAll,
+    ensureRecurringTasks: ensureRecurringTasks,
     saveMember: saveMember,
     deleteMember: deleteMember,
     saveEvent: saveEvent,

@@ -9,6 +9,15 @@ create table if not exists public.family_members (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.family_recurring_task_rules (
+  id text primary key,
+  title text not null check (char_length(title) between 1 and 120),
+  weekday smallint not null check (weekday between 0 and 6),
+  member_id text not null references public.family_members(id) on delete cascade,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.calendar_events (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 100),
@@ -27,9 +36,19 @@ create table if not exists public.family_tasks (
   title text not null check (char_length(title) between 1 and 120),
   due_date date not null,
   assigned_to text not null references public.family_members(id) on delete restrict,
+  recurring_rule_id text references public.family_recurring_task_rules(id) on delete set null,
+  recurrence_date date,
   completed boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+alter table public.family_tasks
+  add column if not exists recurring_rule_id text
+    references public.family_recurring_task_rules(id) on delete set null,
+  add column if not exists recurrence_date date;
+
+create unique index if not exists family_tasks_recurring_occurrence_unique
+  on public.family_tasks (recurring_rule_id, recurrence_date);
 
 create table if not exists public.daily_menus (
   id uuid primary key default gen_random_uuid(),
@@ -76,7 +95,13 @@ on conflict (id) do update set
   color = excluded.color
 where public.family_members.name in ('Usuario 1', 'Usuario 2', 'Usuario 3', 'Usuario 4');
 
+insert into public.family_recurring_task_rules (id, title, weekday, member_id) values
+  ('laundry-alicia-tuesday', 'Recoge la ropa sucia', 2, 'member-1'),
+  ('laundry-jaime-friday', 'Recoge la ropa sucia', 5, 'member-4')
+on conflict (id) do nothing;
+
 alter table public.family_members enable row level security;
+alter table public.family_recurring_task_rules enable row level security;
 alter table public.calendar_events enable row level security;
 alter table public.family_tasks enable row level security;
 alter table public.daily_menus enable row level security;
@@ -85,6 +110,10 @@ alter table public.family_task_assignees enable row level security;
 
 drop policy if exists "Authenticated family can read members" on public.family_members;
 create policy "Authenticated family can read members" on public.family_members
+  for select to authenticated using (true);
+
+drop policy if exists "Authenticated family can read recurring task rules" on public.family_recurring_task_rules;
+create policy "Authenticated family can read recurring task rules" on public.family_recurring_task_rules
   for select to authenticated using (true);
 
 drop policy if exists "Authenticated family can manage members" on public.family_members;
@@ -120,6 +149,7 @@ grant select, insert, update, delete on table
   public.calendar_event_assignees,
   public.family_task_assignees
 to authenticated;
+grant select on table public.family_recurring_task_rules to authenticated;
 grant select on table public.family_members to service_role;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

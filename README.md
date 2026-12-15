@@ -18,6 +18,8 @@ Al iniciar sesión por primera vez en cada dispositivo se conserva la sesión de
 
 En los formularios móviles puedes marcar varias personas para un evento o una tarea. Si un evento no tiene ninguna persona marcada, se considera de toda la familia; las tareas requieren al menos una persona. Para activar esta función en una instalación existente, ejecuta el SQL actualizado antes de publicar los archivos nuevos.
 
+El esquema también crea dos rutinas semanales: «Recoge la ropa sucia», asignada a Alicia los martes y a Jaime los viernes. Al abrir el panel, se generan automáticamente las ocurrencias de los próximos 14 días sin duplicarlas. Como GitHub Pages es estático, deben abrirse la web al menos una vez dentro de ese periodo para que se creen las siguientes tareas; no se generan mientras todos los dispositivos estén cerrados. Ejecuta el `schema.sql` actualizado y publica los archivos para activar las rutinas.
+
 Todos los días a las 20:30, según la hora local del dispositivo, la web muestra un resumen de los eventos del día siguiente. Cada evento tiene una casilla para incluirlo o excluirlo del aviso. El resumen aparece en los dispositivos que tengan la web abierta y con sesión iniciada; no es una notificación del sistema ni se muestra cuando la web está cerrada.
 
 En horizontal, el botón **Pantalla completa** intenta usar el modo nativo del navegador y oculta la cabecera del panel. Si Safari no admite pantalla completa desde una página web, solo se puede ocultar la interfaz del panel; para quitar también las barras de Safari, añade la web a la pantalla de inicio.

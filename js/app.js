@@ -6,6 +6,7 @@
   var refreshInProgress = false;
   var toastTimer = null;
   var dailyReminderStorageKey = "panel-familiar-daily-reminder";
+  var recurringTasksStorageKey = "panel-familiar-recurring-tasks-generated";
   var nativeFullscreenRequested = false;
 
   function dateKey(date) {
@@ -170,7 +171,14 @@
   function refreshData(showError) {
     if (refreshInProgress) { return Promise.resolve(); }
     refreshInProgress = true;
-    return window.FamilyData.readAll().then(function (data) {
+    var todayKey = dateKey(new Date());
+    var generateTasks = localStorage.getItem(recurringTasksStorageKey) === todayKey ?
+      Promise.resolve() : window.FamilyData.ensureRecurringTasks().then(function () {
+        localStorage.setItem(recurringTasksStorageKey, todayKey);
+      });
+    return generateTasks.then(function () {
+      return window.FamilyData.readAll();
+    }).then(function (data) {
       window.AppState.data = data;
       document.getElementById("data-error").hidden = true;
       renderAll();

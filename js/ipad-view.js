@@ -313,11 +313,9 @@
     });
   }
 
-  function isIpadDashboard() {
-    var isIpad = /iPad/.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    return isIpad && window.innerWidth >= 768 && window.innerHeight > 500 &&
-      !document.body.classList.contains("force-mobile");
+  function canShowScreensaver() {
+    var appContent = document.getElementById("app-content");
+    return !!(window.AppState && window.AppState.data && appContent && !appContent.hidden);
   }
 
   function setScreensaverActive(active) {
@@ -336,11 +334,12 @@
   function scheduleScreensaver() {
     if (idleTimer) { clearTimeout(idleTimer); }
     idleTimer = null;
-    if (!window.AppState || !window.AppState.data || !isIpadDashboard()) {
+    if (!canShowScreensaver()) {
       setScreensaverActive(false);
       return;
     }
     idleTimer = setTimeout(function () {
+      idleTimer = null;
       setScreensaverActive(true);
     }, 2 * 60 * 1000);
   }
@@ -353,10 +352,17 @@
   }
 
   function handleViewportChange() {
-    if (!isIpadDashboard()) {
-      setScreensaverActive(false);
-    }
     scheduleScreensaver();
+  }
+
+  function handleVisibilityChange() {
+    if (document.hidden) {
+      if (idleTimer) { clearTimeout(idleTimer); }
+      idleTimer = null;
+      setScreensaverActive(false);
+    } else {
+      scheduleScreensaver();
+    }
   }
 
   function startIdleScreensaver() {
@@ -369,10 +375,11 @@
       document.addEventListener("click", handleActivity, false);
       document.addEventListener("scroll", handleActivity, true);
       document.addEventListener("input", handleActivity, false);
+      document.addEventListener("visibilitychange", handleVisibilityChange, false);
       window.addEventListener("resize", handleViewportChange, false);
       window.addEventListener("orientationchange", handleViewportChange, false);
     }
-    scheduleScreensaver();
+    if (!idleTimer && !screensaverActive) { scheduleScreensaver(); }
   }
 
   function stopIdleScreensaver() {

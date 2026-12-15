@@ -1,6 +1,6 @@
 # Panel Familiar
 
-Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, selección de día para consultar sus eventos, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en iPad, sincronización Realtime y actualización de respaldo cada 30 segundos. En navegadores antiguos donde no se carga el SDK v2, usa una conexión compatible mediante XMLHttpRequest y actualización periódica (sin Realtime).
+Panel web ligero, sin proceso de build, para publicar directamente en GitHub Pages. Incluye una vista de dashboard para pantallas grandes, gestión móvil, selección de día para consultar sus eventos, navegación diaria del menú con flechas, carrusel de fotos que cambia cada siete minutos, modo reposo con foto, hora, fecha y clima después de dos minutos de inactividad en cualquier dispositivo con sesión iniciada, sincronización Realtime y actualización de respaldo cada 30 segundos. En navegadores antiguos donde no se carga el SDK v2, usa una conexión compatible mediante XMLHttpRequest y actualización periódica (sin Realtime).
 
 ## Requisitos
 
@@ -19,6 +19,8 @@ Al iniciar sesión por primera vez en cada dispositivo se conserva la sesión de
 En los formularios móviles puedes marcar varias personas para un evento o una tarea. Si un evento no tiene ninguna persona marcada, se considera de toda la familia; las tareas requieren al menos una persona. Para activar esta función en una instalación existente, ejecuta el SQL actualizado antes de publicar los archivos nuevos.
 
 Todos los días a las 20:30, según la hora local del dispositivo, la web muestra un resumen de los eventos del día siguiente. Cada evento tiene una casilla para incluirlo o excluirlo del aviso. El resumen aparece en los dispositivos que tengan la web abierta y con sesión iniciada; no es una notificación del sistema ni se muestra cuando la web está cerrada.
+
+En horizontal, el botón **Pantalla completa** intenta usar el modo nativo del navegador y oculta la cabecera del panel. Si Safari no admite pantalla completa desde una página web, solo se puede ocultar la interfaz del panel; para quitar también las barras de Safari, añade la web a la pantalla de inicio.
 
 ## Avisos por correo
 

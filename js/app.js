@@ -6,6 +6,7 @@
   var refreshInProgress = false;
   var toastTimer = null;
   var dailyReminderStorageKey = "panel-familiar-daily-reminder";
+  var nativeFullscreenRequested = false;
 
   function dateKey(date) {
     var year = date.getFullYear();
@@ -45,6 +46,62 @@
     element.classList.add("is-visible");
     if (toastTimer) { clearTimeout(toastTimer); }
     toastTimer = setTimeout(function () { element.classList.remove("is-visible"); }, 2600);
+  }
+
+  function setFullscreenMode(active) {
+    if (active) { document.body.classList.add("page-fullscreen"); }
+    else { document.body.classList.remove("page-fullscreen"); }
+    var button = document.getElementById("fullscreen-toggle");
+    button.setAttribute("aria-pressed", active ? "true" : "false");
+    document.getElementById("fullscreen-toggle-label").textContent =
+      active ? "Salir de pantalla completa" : "Pantalla completa";
+    button.setAttribute("aria-label", active ? "Salir de pantalla completa" : "Pantalla completa");
+    button.title = active ? "Salir de pantalla completa" : "Pantalla completa";
+  }
+
+  function toggleFullscreen() {
+    var isActive = document.body.classList.contains("page-fullscreen");
+    if (isActive) {
+      var exitFullscreen = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exitFullscreen && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        exitFullscreen.call(document);
+      }
+      nativeFullscreenRequested = false;
+      setFullscreenMode(false);
+      return;
+    }
+
+    setFullscreenMode(true);
+    var root = document.documentElement;
+    var requestFullscreen = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!requestFullscreen) {
+      toast("Este navegador no puede ocultar sus barras. Añade el panel a la pantalla de inicio para una vista más limpia.");
+      return;
+    }
+
+    nativeFullscreenRequested = true;
+    try {
+      var request = requestFullscreen.call(root);
+      if (request && typeof request.catch === "function") {
+        request.catch(function () {
+          nativeFullscreenRequested = false;
+          console.warn("El navegador rechazó el modo de pantalla completa.");
+          toast("El navegador no permitió ocultar sus barras; se ha activado la vista ampliada.");
+        });
+      }
+    } catch (error) {
+      nativeFullscreenRequested = false;
+      console.warn("No se pudo activar el modo de pantalla completa.", error);
+      toast("El navegador no permitió ocultar sus barras; se ha activado la vista ampliada.");
+    }
+  }
+
+  function handleFullscreenChange() {
+    var browserFullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!browserFullscreen && nativeFullscreenRequested) {
+      nativeFullscreenRequested = false;
+      setFullscreenMode(false);
+    }
   }
 
   function showDailyReminder(data) {
@@ -117,6 +174,7 @@
       window.AppState.data = data;
       document.getElementById("data-error").hidden = true;
       renderAll();
+      window.IpadView.startIdleScreensaver();
       showDailyReminder(data);
       setStatus("Sincronizado", "status-online");
     }).catch(function (error) {
@@ -301,9 +359,12 @@
   function initialize() {
     document.getElementById("login-form").addEventListener("submit", login);
     document.getElementById("logout-button").addEventListener("click", logout);
+    document.getElementById("fullscreen-toggle").addEventListener("click", toggleFullscreen);
     document.getElementById("daily-reminder-close").addEventListener("click", function () {
       document.getElementById("daily-reminder").hidden = true;
     });
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden && window.AppState.data) {
         showDailyReminder(window.AppState.data);
